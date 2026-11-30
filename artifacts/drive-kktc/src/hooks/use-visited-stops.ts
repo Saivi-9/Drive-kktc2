@@ -39,6 +39,11 @@ export function useVisitedStops(routeId: string) {
     return Math.min(100, Math.max(0, Math.round((visited.length / totalStops) * 100)));
   };
 
+  const getVisitedRatio = (totalStops: number): number => {
+    if (!Number.isFinite(totalStops) || totalStops <= 0) return 0;
+    return Math.min(1, Math.max(0, Number((visited.length / totalStops).toFixed(3))));
+  };
+
   const getRemainingStopsCount = (totalStops: number): number => {
     if (!Number.isFinite(totalStops) || totalStops <= 0) return 0;
     return Math.max(0, Math.floor(totalStops) - visited.length);
@@ -78,6 +83,7 @@ export function useVisitedStops(routeId: string) {
     hasStartedRoute: visited.length > 0,
     isStopVisited,
     getCompletionPercentage,
+    getVisitedRatio,
     getRemainingStopsCount,
     getNextUnvisitedStopIndex,
     getUnvisitedStopIndices,

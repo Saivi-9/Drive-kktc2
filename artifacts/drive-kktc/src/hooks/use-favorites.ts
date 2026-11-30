@@ -46,10 +46,26 @@ export function useFavorites() {
 
   const isFavorite = (routeId: string) => favorites.includes(routeId.trim());
 
+  const addFavorite = (routeId: string) => {
+    const normalizedId = routeId.trim();
+    if (!normalizedId) return;
+    setFavorites((prev) => {
+      if (prev.includes(normalizedId)) return prev;
+      const next = [...prev, normalizedId];
+      try {
+        localStorage.setItem("drivekktc-favorites", JSON.stringify(next));
+      } catch (e) {
+        console.error("Failed to save favorites to localStorage", e);
+      }
+      return next;
+    });
+  };
+
   return {
     favorites,
     favoriteCount: favorites.length,
     hasFavorites: favorites.length > 0,
+    addFavorite,
     toggleFavorite,
     clearFavorites,
     isFavorite,
