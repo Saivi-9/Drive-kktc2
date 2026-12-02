@@ -27,6 +27,18 @@ export function useVisitedStops(routeId: string) {
     });
   };
 
+  const markStopVisited = (index: number) => {
+    if (!Number.isInteger(index) || index < 0) return;
+    setVisited((current) => {
+      if (current.includes(index)) return current;
+      const next = [...current, index];
+      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* optional persistence */ }
+      return next;
+    });
+  };
+
+  const getVisitedStopIndices = (): number[] => [...visited].sort((a, b) => a - b);
+
   const clearVisited = () => {
     setVisited([]);
     try { localStorage.removeItem(key); } catch { /* optional persistence */ }
@@ -87,7 +99,9 @@ export function useVisitedStops(routeId: string) {
     getRemainingStopsCount,
     getNextUnvisitedStopIndex,
     getUnvisitedStopIndices,
+    getVisitedStopIndices,
     isRouteCompleted,
+    markStopVisited,
     toggleVisited,
     clearVisited,
   };

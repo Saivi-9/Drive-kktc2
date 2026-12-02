@@ -61,11 +61,27 @@ export function useFavorites() {
     });
   };
 
+  const removeFavorite = (routeId: string) => {
+    const normalizedId = routeId.trim();
+    if (!normalizedId) return;
+    setFavorites((prev) => {
+      if (!prev.includes(normalizedId)) return prev;
+      const next = prev.filter((id) => id !== normalizedId);
+      try {
+        localStorage.setItem("drivekktc-favorites", JSON.stringify(next));
+      } catch (e) {
+        console.error("Failed to save favorites to localStorage", e);
+      }
+      return next;
+    });
+  };
+
   return {
     favorites,
     favoriteCount: favorites.length,
     hasFavorites: favorites.length > 0,
     addFavorite,
+    removeFavorite,
     toggleFavorite,
     clearFavorites,
     isFavorite,
