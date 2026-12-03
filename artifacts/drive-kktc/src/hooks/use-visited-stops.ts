@@ -4,6 +4,14 @@ export function useVisitedStops(routeId: string) {
   const key = `drivekktc-visited-${routeId.trim()}`;
   const [visited, setVisited] = useState<number[]>([]);
 
+  const persistVisited = (next: number[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* optional persistence */
+    }
+  };
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(key);
@@ -11,10 +19,13 @@ export function useVisitedStops(routeId: string) {
         const parsed: unknown = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.every((item): item is number => typeof item === "number" && Number.isInteger(item) && item >= 0)) {
           setVisited(Array.from(new Set(parsed)));
+          return;
         }
       }
+      setVisited([]);
     } catch {
       // A private browsing session can block local storage; progress is optional.
+      setVisited([]);
     }
   }, [key]);
 
@@ -22,7 +33,7 @@ export function useVisitedStops(routeId: string) {
     if (!Number.isInteger(index) || index < 0) return;
     setVisited((current) => {
       const next = current.includes(index) ? current.filter((item) => item !== index) : [...current, index];
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* optional persistence */ }
+      persistVisited(next);
       return next;
     });
   };
@@ -32,9 +43,27 @@ export function useVisitedStops(routeId: string) {
     setVisited((current) => {
       if (current.includes(index)) return current;
       const next = [...current, index];
-      try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* optional persistence */ }
+      persistVisited(next);
       return next;
     });
+  };
+
+  const unmarkStopVisited = (index: number) => {
+    if (!Number.isInteger(index) || index < 0) return;
+    setVisited((current) => {
+      if (!current.includes(index)) return current;
+      const next = current.filter((item) => item !== index);
+      persistVisited(next);
+      return next;
+    });
+  };
+
+  const markAllStopsVisited = (totalStops: number) => {
+    if (!Number.isFinite(totalStops) || totalStops <= 0) return;
+    const count = Math.floor(totalStops);
+    const next = Array.from({ length: count }, (_, idx) => idx);
+    setVisited(next);
+    persistVisited(next);
   };
 
   const getVisitedStopIndices = (): number[] => [...visited].sort((a, b) => a - b);
@@ -102,6 +131,8 @@ export function useVisitedStops(routeId: string) {
     getVisitedStopIndices,
     isRouteCompleted,
     markStopVisited,
+    unmarkStopVisited,
+    markAllStopsVisited,
     toggleVisited,
     clearVisited,
   };

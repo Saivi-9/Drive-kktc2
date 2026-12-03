@@ -3,6 +3,14 @@ import { useState, useEffect } from "react";
 export function useFavorites() {
   const [favorites, setFavorites] = useState<string[]>([]);
 
+  const persistFavorites = (next: string[]) => {
+    try {
+      localStorage.setItem("drivekktc-favorites", JSON.stringify(next));
+    } catch (e) {
+      console.error("Failed to save favorites to localStorage", e);
+    }
+  };
+
   useEffect(() => {
     try {
       const stored = localStorage.getItem("drivekktc-favorites");
@@ -24,13 +32,7 @@ export function useFavorites() {
       const newFavs = prev.includes(normalizedId)
         ? prev.filter((id) => id !== normalizedId)
         : [...prev, normalizedId];
-      
-      try {
-        localStorage.setItem("drivekktc-favorites", JSON.stringify(newFavs));
-      } catch (e) {
-        console.error("Failed to save favorites to localStorage", e);
-      }
-      
+      persistFavorites(newFavs);
       return newFavs;
     });
   };
@@ -46,17 +48,18 @@ export function useFavorites() {
 
   const isFavorite = (routeId: string) => favorites.includes(routeId.trim());
 
+  const areAllFavorite = (routeIds: string[]) => {
+    const normalizedIds = routeIds.map((id) => id.trim()).filter(Boolean);
+    return normalizedIds.length > 0 && normalizedIds.every((id) => favorites.includes(id));
+  };
+
   const addFavorite = (routeId: string) => {
     const normalizedId = routeId.trim();
     if (!normalizedId) return;
     setFavorites((prev) => {
       if (prev.includes(normalizedId)) return prev;
       const next = [...prev, normalizedId];
-      try {
-        localStorage.setItem("drivekktc-favorites", JSON.stringify(next));
-      } catch (e) {
-        console.error("Failed to save favorites to localStorage", e);
-      }
+      persistFavorites(next);
       return next;
     });
   };
@@ -67,11 +70,7 @@ export function useFavorites() {
     setFavorites((prev) => {
       if (!prev.includes(normalizedId)) return prev;
       const next = prev.filter((id) => id !== normalizedId);
-      try {
-        localStorage.setItem("drivekktc-favorites", JSON.stringify(next));
-      } catch (e) {
-        console.error("Failed to save favorites to localStorage", e);
-      }
+      persistFavorites(next);
       return next;
     });
   };
@@ -85,5 +84,6 @@ export function useFavorites() {
     toggleFavorite,
     clearFavorites,
     isFavorite,
+    areAllFavorite,
   };
 }
