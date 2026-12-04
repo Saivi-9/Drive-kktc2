@@ -75,12 +75,35 @@ export function useFavorites() {
     });
   };
 
+  const setFavoriteBatch = (routeIds: string[], shouldBeFavorite: boolean) => {
+    const normalizedIds = Array.from(new Set(routeIds.map((id) => id.trim()).filter(Boolean)));
+    if (normalizedIds.length === 0) return;
+    setFavorites((prev) => {
+      const next = shouldBeFavorite
+        ? Array.from(new Set([...prev, ...normalizedIds]))
+        : prev.filter((id) => !normalizedIds.includes(id));
+      persistFavorites(next);
+      return next;
+    });
+  };
+
+  const getFavoriteCountInList = (routeIds: string[]): number => {
+    const normalizedIds = new Set(routeIds.map((id) => id.trim()).filter(Boolean));
+    let count = 0;
+    for (const id of normalizedIds) {
+      if (favorites.includes(id)) count += 1;
+    }
+    return count;
+  };
+
   return {
     favorites,
     favoriteCount: favorites.length,
     hasFavorites: favorites.length > 0,
     addFavorite,
     removeFavorite,
+    setFavoriteBatch,
+    getFavoriteCountInList,
     toggleFavorite,
     clearFavorites,
     isFavorite,

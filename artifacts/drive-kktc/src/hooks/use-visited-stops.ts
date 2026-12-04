@@ -66,6 +66,25 @@ export function useVisitedStops(routeId: string) {
     persistVisited(next);
   };
 
+  const markStopsVisitedBatch = (indices: number[]) => {
+    const valid = indices.filter((idx) => Number.isInteger(idx) && idx >= 0);
+    if (valid.length === 0) return;
+    setVisited((current) => {
+      const next = Array.from(new Set([...current, ...valid])).sort((a, b) => a - b);
+      persistVisited(next);
+      return next;
+    });
+  };
+
+  const resetAfterStopIndex = (maxInclusiveIndex: number) => {
+    if (!Number.isInteger(maxInclusiveIndex) || maxInclusiveIndex < 0) return;
+    setVisited((current) => {
+      const next = current.filter((idx) => idx <= maxInclusiveIndex);
+      persistVisited(next);
+      return next;
+    });
+  };
+
   const getVisitedStopIndices = (): number[] => [...visited].sort((a, b) => a - b);
 
   const clearVisited = () => {
@@ -133,6 +152,8 @@ export function useVisitedStops(routeId: string) {
     markStopVisited,
     unmarkStopVisited,
     markAllStopsVisited,
+    markStopsVisitedBatch,
+    resetAfterStopIndex,
     toggleVisited,
     clearVisited,
   };
