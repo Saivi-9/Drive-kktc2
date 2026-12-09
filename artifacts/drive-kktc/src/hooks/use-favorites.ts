@@ -96,6 +96,14 @@ export function useFavorites() {
     return count;
   };
 
+  const getFavoritesSnapshot = (): string[] => [...favorites].sort();
+
+  const replaceFavorites = (routeIds: string[]) => {
+    const next = Array.from(new Set(routeIds.map((id) => id.trim()).filter(Boolean)));
+    setFavorites(next);
+    persistFavorites(next);
+  };
+
   return {
     favorites,
     favoriteCount: favorites.length,
@@ -103,7 +111,9 @@ export function useFavorites() {
     addFavorite,
     removeFavorite,
     setFavoriteBatch,
+    replaceFavorites,
     getFavoriteCountInList,
+    getFavoritesSnapshot,
     toggleFavorite,
     clearFavorites,
     isFavorite,
