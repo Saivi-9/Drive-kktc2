@@ -2,7 +2,8 @@ import { useState, useMemo, useEffect } from "react";
 import { Layout } from "@/components/layout";
 import { RouteCard } from "@/components/route-card";
 import { MapView } from "@/components/map-view";
-import { routes, Category, Difficulty } from "@/data/routes";
+import { routes } from "@/data/routes";
+import { filterRoutesByQuery } from "@/lib/route-planner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Search, Map as MapIcon, Grid3X3, SlidersHorizontal, Compass, Heart } from "lucide-react";
@@ -50,23 +51,18 @@ export default function RoutesPage() {
   const allCategories = Array.from(new Set(routes.flatMap(r => r.category))).sort();
   const allDifficulties = ["Easy", "Moderate", "Challenging"];
 
-  const filteredRoutes = useMemo(() => {
-    return routes.filter(route => {
-      if (showSavedOnly && !isFavorite(route.id)) return false;
-
-      const matchesSearch = route.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                            route.tagline.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCat = selectedCategory === "all" || route.category.includes(selectedCategory as Category);
-      const matchesDiff = selectedDifficulty === "all" || route.difficulty === selectedDifficulty as Difficulty;
-      const matchesQuick = quickFilter === "all" ||
-        (quickFilter === "short" && route.drivingTimeHours <= 2.5) ||
-        (quickFilter === "family" && route.category.includes("Family Friendly")) ||
-        (quickFilter === "coast" && route.category.includes("Coastline")) ||
-        (quickFilter === "free" && route.stops.some(stop => stop.entryFee.toLowerCase().includes("free")));
-      
-      return matchesSearch && matchesCat && matchesDiff && matchesQuick;
-    });
-  }, [searchQuery, selectedCategory, selectedDifficulty, showSavedOnly, quickFilter, isFavorite]);
+  const filteredRoutes = useMemo(
+    () =>
+      filterRoutesByQuery(routes, {
+        searchQuery,
+        category: selectedCategory,
+        difficulty: selectedDifficulty,
+        quickFilter,
+        savedOnly: showSavedOnly,
+        isFavorite,
+      }),
+    [searchQuery, selectedCategory, selectedDifficulty, showSavedOnly, quickFilter, isFavorite],
+  );
 
   return (
     <Layout>

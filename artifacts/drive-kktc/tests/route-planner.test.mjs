@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  filterRoutesByQuery,
+  sanitizeSelectedRouteIds,
+  summarizeDayPlan,
+  toggleRouteSelection,
+} from "../src/lib/route-planner.ts";
+
+const sampleRoutes = [
+  {
+    id: "r1",
+    slug: "forgotten-kingdoms",
+    title: "Forgotten Kingdoms",
+    tagline: "Ancient ruins and ridge views",
+    category: ["History", "Photography"],
+    difficulty: "Moderate",
+    distanceKm: 128,
+    drivingTimeHours: 2.5,
+    walkingTimeHours: 3,
+    stops: [{ entryFee: "~15 TRY" }, { entryFee: "Free" }],
+  },
+  {
+    id: "r2",
+    slug: "family-beach-day",
+    title: "Family Beach Day",
+    tagline: "Easy shallow coves for kids",
+    category: ["Coastline", "Family Friendly"],
+    difficulty: "Easy",
+    distanceKm: 64.5,
+    drivingTimeHours: 1.5,
+    walkingTimeHours: 2,
+    stops: [{ entryFee: "Free entry" }],
+  },
+  {
+    id: "r3",
+    slug: "mountain-pass",
+    title: "Five Finger Mountain Pass",
+    tagline: "Steep switchbacks and castles",
+    category: ["History", "Nature"],
+    difficulty: "Challenging",
+    distanceKm: 145,
+    drivingTimeHours: 3.7,
+    walkingTimeHours: 2.5,
+    stops: [{ entryFee: "40 TRY" }, { entryFee: "30 TRY" }, { entryFee: "20 TRY" }],
+  },
+];
+
+test("toggleRouteSelection adds, removes, and ignores blank route IDs", () => {
+  assert.deepEqual(toggleRouteSelection([], " r1 "), ["r1"]);
+  assert.deepEqual(toggleRouteSelection(["r1", "r2"], "r1"), ["r2"]);
+  assert.deepEqual(toggleRouteSelection(["r1"], "   "), ["r1"]);
+});
+
+test("sanitizeSelectedRouteIds removes unknown, non-string, blank, and duplicate entries", () => {
+  const cleaned = sanitizeSelectedRouteIds(
+    [" r1 ", 42, "", "unknown", "r2", "r1", null],
+    ["r1", "r2", "r3"],
+  );
+  assert.deepEqual(cleaned, ["r1", "r2"]);
+  assert.deepEqual(sanitizeSelectedRouteIds("not-an-array", ["r1"]), []);
+});
+
+test("summarizeDayPlan aggregates empty, single, and multi-route plans accurately", () => {
+  const empty = summarizeDayPlan([]);
+  assert.equal(empty.routeCount, 0);
+  assert.equal(empty.maxDifficulty, null);
+  assert.equal(empty.isFullDayRecommended, false);
+
+  const single = summarizeDayPlan([sampleRoutes[0]]);
+  assert.equal(single.routeCount, 1);
+  assert.equal(single.totalStops, 2);
+  assert.equal(single.totalDistanceKm, 128);
+  assert.equal(single.totalDrivingHours, 2.5);
+  assert.equal(single.totalWalkingHours, 3);
+  assert.equal(single.totalActiveHours, 5.5);
+  assert.equal(single.maxDifficulty, "Moderate");
+  assert.equal(single.isFullDayRecommended, true);
+
+  const combined = summarizeDayPlan([sampleRoutes[0], sampleRoutes[2]]);
+  assert.equal(combined.routeCount, 2);
+  assert.equal(combined.totalStops, 5);
+  assert.equal(combined.totalDistanceKm, 273);
+  assert.equal(combined.totalDrivingHours, 6.2);
+  assert.equal(combined.totalWalkingHours, 5.5);
+  assert.equal(combined.totalActiveHours, 11.7);
+  assert.equal(combined.maxDifficulty, "Challenging");
+  assert.equal(combined.isFullDayRecommended, false);
+});
+
+test("filterRoutesByQuery filters by search, category, difficulty, quickFilter, and favorites", () => {
+  assert.equal(filterRoutesByQuery(sampleRoutes, {}).length, 3);
+  assert.deepEqual(
+    filterRoutesByQuery(sampleRoutes, { searchQuery: "  coves " }).map((r) => r.id),
+    ["r2"],
+  );
+  assert.deepEqual(
+    filterRoutesByQuery(sampleRoutes, { category: "History", difficulty: "Challenging" }).map((r) => r.id),
+    ["r3"],
+  );
+  assert.deepEqual(
+    filterRoutesByQuery(sampleRoutes, { quickFilter: "short" }).map((r) => r.id),
+    ["r1", "r2"],
+  );
+  assert.deepEqual(
+    filterRoutesByQuery(sampleRoutes, { quickFilter: "free" }).map((r) => r.id),
+    ["r1", "r2"],
+  );
+  assert.deepEqual(
+    filterRoutesByQuery(sampleRoutes, { savedOnly: true, isFavorite: (id) => id === "r3" }).map((r) => r.id),
+    ["r3"],
+  );
+});

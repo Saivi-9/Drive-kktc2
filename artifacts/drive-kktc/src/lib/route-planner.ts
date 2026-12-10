@@ -1,0 +1,166 @@
+export type RouteDifficulty = "Easy" | "Moderate" | "Challenging";
+export type QuickRouteFilter = "all" | "short" | "family" | "coast" | "free";
+
+export interface PlannerStopLike {
+  entryFee: string;
+}
+
+export interface PlannerRouteLike {
+  id: string;
+  slug: string;
+  title: string;
+  tagline: string;
+  category: readonly string[];
+  difficulty: RouteDifficulty;
+  distanceKm: number;
+  drivingTimeHours: number;
+  walkingTimeHours: number;
+  stops: readonly PlannerStopLike[];
+}
+
+export interface DayPlanSummary {
+  routeCount: number;
+  totalStops: number;
+  totalDistanceKm: number;
+  totalDrivingHours: number;
+  totalWalkingHours: number;
+  totalActiveHours: number;
+  maxDifficulty: RouteDifficulty | null;
+  isFullDayRecommended: boolean;
+}
+
+export interface RouteFilterCriteria {
+  searchQuery?: string;
+  category?: string;
+  difficulty?: string;
+  quickFilter?: QuickRouteFilter;
+  savedOnly?: boolean;
+  isFavorite?: (routeId: string) => boolean;
+}
+
+const DIFFICULTY_RANK: Record<RouteDifficulty, number> = {
+  Easy: 1,
+  Moderate: 2,
+  Challenging: 3,
+};
+
+function roundOneDecimal(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * Toggle a route ID in a day-planner shortlist while ignoring blank IDs and preventing duplicates.
+ */
+export function toggleRouteSelection(selectedIds: readonly string[], routeId: string): string[] {
+  const normalizedId = routeId.trim();
+  if (!normalizedId) return [...selectedIds];
+  return selectedIds.includes(normalizedId)
+    ? selectedIds.filter((id) => id !== normalizedId)
+    : [...selectedIds, normalizedId];
+}
+
+/**
+ * Filter persisted route IDs to unique, non-empty IDs that exist in the active catalog.
+ */
+export function sanitizeSelectedRouteIds(raw: unknown, validRouteIds: readonly string[]): string[] {
+  if (!Array.isArray(raw)) return [];
+  const validSet = new Set(validRouteIds);
+  const seen = new Set<string>();
+  const sanitized: string[] = [];
+
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const id = item.trim();
+    if (!id || !validSet.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    sanitized.push(id);
+  }
+  return sanitized;
+}
+
+/**
+ * Aggregate distance, driving/walking hours, stop counts, and peak difficulty for selected routes.
+ */
+export function summarizeDayPlan(selectedRoutes: readonly PlannerRouteLike[]): DayPlanSummary {
+  if (selectedRoutes.length === 0) {
+    return {
+      routeCount: 0,
+      totalStops: 0,
+      totalDistanceKm: 0,
+      totalDrivingHours: 0,
+      totalWalkingHours: 0,
+      totalActiveHours: 0,
+      maxDifficulty: null,
+      isFullDayRecommended: false,
+    };
+  }
+
+  let totalStops = 0;
+  let totalDistanceKm = 0;
+  let totalDrivingHours = 0;
+  let totalWalkingHours = 0;
+  let maxDifficulty: RouteDifficulty = selectedRoutes[0].difficulty;
+
+  for (const route of selectedRoutes) {
+    totalStops += route.stops.length;
+    totalDistanceKm += route.distanceKm;
+    totalDrivingHours += route.drivingTimeHours;
+    totalWalkingHours += route.walkingTimeHours;
+    if (DIFFICULTY_RANK[route.difficulty] > DIFFICULTY_RANK[maxDifficulty]) {
+      maxDifficulty = route.difficulty;
+    }
+  }
+
+  const roundedDriving = roundOneDecimal(totalDrivingHours);
+  const roundedWalking = roundOneDecimal(totalWalkingHours);
+  const roundedActive = roundOneDecimal(totalDrivingHours + totalWalkingHours);
+
+  return {
+    routeCount: selectedRoutes.length,
+    totalStops,
+    totalDistanceKm: roundOneDecimal(totalDistanceKm),
+    totalDrivingHours: roundedDriving,
+    totalWalkingHours: roundedWalking,
+    totalActiveHours: roundedActive,
+    maxDifficulty,
+    isFullDayRecommended: selectedRoutes.length === 1 || roundedActive <= 8,
+  };
+}
+
+/**
+ * Filter routes by search text, category, difficulty, saved status, and quick-filter presets.
+ */
+export function filterRoutesByQuery<T extends PlannerRouteLike>(
+  catalog: readonly T[],
+  criteria: RouteFilterCriteria,
+): T[] {
+  const query = (criteria.searchQuery ?? "").trim().toLowerCase();
+  const category = criteria.category ?? "all";
+  const difficulty = criteria.difficulty ?? "all";
+  const quickFilter = criteria.quickFilter ?? "all";
+  const savedOnly = Boolean(criteria.savedOnly);
+  const isFavorite = criteria.isFavorite;
+
+  return catalog.filter((route) => {
+    if (savedOnly && !(isFavorite ? isFavorite(route.id) : false)) {
+      return false;
+    }
+
+    const matchesSearch =
+      !query ||
+      route.title.toLowerCase().includes(query) ||
+      route.tagline.toLowerCase().includes(query);
+
+    const matchesCategory = category === "all" || route.category.includes(category);
+    const matchesDifficulty = difficulty === "all" || route.difficulty === difficulty;
+    const matchesQuick =
+      quickFilter === "all" ||
+      (quickFilter === "short" && route.drivingTimeHours <= 2.5) ||
+      (quickFilter === "family" && route.category.includes("Family Friendly")) ||
+      (quickFilter === "coast" && route.category.includes("Coastline")) ||
+      (quickFilter === "free" &&
+        route.stops.some((stop) => stop.entryFee.toLowerCase().includes("free")));
+
+    return matchesSearch && matchesCategory && matchesDifficulty && matchesQuick;
+  });
+}
