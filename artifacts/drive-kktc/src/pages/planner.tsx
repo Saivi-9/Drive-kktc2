@@ -1,14 +1,164 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { CalendarDays, Car, Check, Printer, Trash2 } from "lucide-react";
+import { CalendarDays, Car, Check, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/data/routes";
+import { sanitizeSelectedRouteIds, summarizeDayPlan, toggleRouteSelection } from "@/lib/route-planner";
+
+const PLANNER_STORAGE_KEY = "drivekktc-day-plan";
 
 export default function Planner() {
   const [selected, setSelected] = useState<string[]>([]);
-  const plan = routes.filter((route) => selected.includes(route.id));
-  const totals = useMemo(() => plan.reduce((total, route) => ({ km: total.km + route.distanceKm, driving: total.driving + route.drivingTimeHours, stops: total.stops + route.stops.length }), { km: 0, driving: 0, stops: 0 }), [plan]);
-  const toggle = (id: string) => setSelected((items) => items.includes(id) ? items.filter((item) => item !== id) : [...items, id]);
-  return <Layout><section className="pt-32 pb-24"><div className="container mx-auto max-w-6xl px-4"><div className="max-w-3xl mb-12"><p className="text-primary font-medium mb-3">DAY PLANNER</p><h1 className="font-serif text-4xl md:text-6xl font-bold mb-5">Make the day your own</h1><p className="text-lg text-muted-foreground">Save a simple shortlist of routes, compare the practical details, and print it before you leave.</p></div><div className="grid lg:grid-cols-[1fr_340px] gap-8 items-start"><div className="grid md:grid-cols-2 gap-4">{routes.map((route) => { const added = selected.includes(route.id); return <button key={route.id} onClick={() => toggle(route.id)} className={`text-left rounded-2xl border p-5 transition-colors ${added ? "border-primary bg-primary/5" : "hover:border-primary/40"}`}><div className="flex justify-between gap-3"><div><h2 className="font-serif text-xl font-bold">{route.title}</h2><p className="text-sm text-muted-foreground mt-1">{route.duration} · {route.distanceKm} km</p></div>{added && <Check className="text-primary shrink-0" />}</div><p className="text-sm text-foreground/70 mt-4 line-clamp-2">{route.tagline}</p></button>})}</div><aside className="sticky top-28 rounded-2xl bg-muted p-6 border"><div className="flex items-center gap-2 text-primary mb-3"><CalendarDays className="w-5 h-5" /><span className="font-medium">Your shortlist</span></div><h2 className="font-serif text-2xl font-bold">{plan.length ? `${plan.length} route${plan.length > 1 ? "s" : ""} selected` : "Nothing selected yet"}</h2>{plan.length > 0 ? <><div className="my-6 space-y-3 text-sm"><p className="flex justify-between"><span className="text-muted-foreground">Stops</span><strong>{totals.stops}</strong></p><p className="flex justify-between"><span className="text-muted-foreground">Distance</span><strong>{totals.km} km</strong></p><p className="flex justify-between"><span className="text-muted-foreground">Driving time</span><strong>{totals.driving.toFixed(1)} hrs</strong></p></div><div className="border-t pt-4 space-y-2">{plan.map((route) => <div key={route.id} className="flex items-center justify-between gap-2 text-sm"><Link href={`/routes/${route.slug}`} className="hover:text-primary">{route.title}</Link><button onClick={() => toggle(route.id)} aria-label={`Remove ${route.title}`}><Trash2 className="w-4 h-4 text-muted-foreground" /></button></div>)}</div><Button className="w-full mt-6" onClick={() => window.print()}><Printer className="w-4 h-4 mr-2" />Print shortlist</Button></> : <p className="text-sm text-muted-foreground mt-4">Choose routes on the left to compare them here.</p>}<div className="mt-6 pt-5 border-t text-xs text-muted-foreground flex gap-2"><Car className="w-4 h-4 shrink-0" />Choose one full-day route for a relaxed itinerary; the shortlist is ideal for comparing options.</div></aside></div></div></section></Layout>;
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(PLANNER_STORAGE_KEY);
+      if (!saved) return;
+      const parsed: unknown = JSON.parse(saved);
+      const validIds = routes.map((route) => route.id);
+      setSelected(sanitizeSelectedRouteIds(parsed, validIds));
+    } catch {
+      /* optional persistence */
+    }
+  }, []);
+
+  const persistSelection = (next: string[]) => {
+    try {
+      if (next.length === 0) {
+        localStorage.removeItem(PLANNER_STORAGE_KEY);
+      } else {
+        localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(next));
+      }
+    } catch {
+      /* optional persistence */
+    }
+  };
+
+  const plan = useMemo(() => routes.filter((route) => selected.includes(route.id)), [selected]);
+  const summary = useMemo(() => summarizeDayPlan(plan), [plan]);
+
+  const toggle = (id: string) => {
+    setSelected((items) => {
+      const next = toggleRouteSelection(items, id);
+      persistSelection(next);
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelected([]);
+    persistSelection([]);
+  };
+
+  return (
+    <Layout>
+      <section className="pt-32 pb-24">
+        <div className="container mx-auto max-w-6xl px-4">
+          <div className="max-w-3xl mb-12">
+            <p className="text-primary font-medium mb-3">DAY PLANNER</p>
+            <h1 className="font-serif text-4xl md:text-6xl font-bold mb-5">Make the day your own</h1>
+            <p className="text-lg text-muted-foreground">
+              Save a simple shortlist of routes, compare the practical details, and print it before you leave.
+            </p>
+          </div>
+          <div className="grid lg:grid-cols-[1fr_340px] gap-8 items-start">
+            <div className="grid md:grid-cols-2 gap-4">
+              {routes.map((route) => {
+                const added = selected.includes(route.id);
+                return (
+                  <button
+                    key={route.id}
+                    type="button"
+                    aria-pressed={added}
+                    onClick={() => toggle(route.id)}
+                    className={`text-left rounded-2xl border p-5 transition-colors ${
+                      added ? "border-primary bg-primary/5" : "hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="flex justify-between gap-3">
+                      <div>
+                        <h2 className="font-serif text-xl font-bold">{route.title}</h2>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {route.duration} · {route.distanceKm} km
+                        </p>
+                      </div>
+                      {added && <Check className="text-primary shrink-0" />}
+                    </div>
+                    <p className="text-sm text-foreground/70 mt-4 line-clamp-2">{route.tagline}</p>
+                  </button>
+                );
+              })}
+            </div>
+            <aside className="sticky top-28 rounded-2xl bg-muted p-6 border">
+              <div className="flex items-center gap-2 text-primary mb-3">
+                <CalendarDays className="w-5 h-5" />
+                <span className="font-medium">Your shortlist</span>
+              </div>
+              <h2 className="font-serif text-2xl font-bold">
+                {summary.routeCount ? `${summary.routeCount} route${summary.routeCount > 1 ? "s" : ""} selected` : "Nothing selected yet"}
+              </h2>
+              {summary.routeCount > 0 ? (
+                <>
+                  <div className="my-6 space-y-3 text-sm">
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Stops</span>
+                      <strong>{summary.totalStops}</strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Distance</span>
+                      <strong>{summary.totalDistanceKm} km</strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Driving time</span>
+                      <strong>{summary.totalDrivingHours.toFixed(1)} hrs</strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Walking time</span>
+                      <strong>{summary.totalWalkingHours.toFixed(1)} hrs</strong>
+                    </p>
+                    {summary.maxDifficulty && (
+                      <p className="flex justify-between">
+                        <span className="text-muted-foreground">Peak difficulty</span>
+                        <strong>{summary.maxDifficulty}</strong>
+                      </p>
+                    )}
+                  </div>
+                  <div className="border-t pt-4 space-y-2">
+                    {plan.map((route) => (
+                      <div key={route.id} className="flex items-center justify-between gap-2 text-sm">
+                        <Link href={`/routes/${route.slug}`} className="hover:text-primary">
+                          {route.title}
+                        </Link>
+                        <button type="button" onClick={() => toggle(route.id)} aria-label={`Remove ${route.title}`}>
+                          <Trash2 className="w-4 h-4 text-muted-foreground" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2 mt-6">
+                    <Button className="flex-1" onClick={() => window.print()}>
+                      <Printer className="w-4 h-4 mr-2" />
+                      Print shortlist
+                    </Button>
+                    <Button variant="outline" onClick={clearSelection} aria-label="Clear shortlist">
+                      <RotateCcw className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-muted-foreground mt-4">Choose routes on the left to compare them here.</p>
+              )}
+              <div className="mt-6 pt-5 border-t text-xs text-muted-foreground flex gap-2">
+                <Car className="w-4 h-4 shrink-0" />
+                {summary.routeCount > 1 && !summary.isFullDayRecommended
+                  ? "Combined duration exceeds 8 hours; consider splitting across two days."
+                  : "Choose one full-day route for a relaxed itinerary; the shortlist is ideal for comparing options."}
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </Layout>
+  );
 }
