@@ -137,6 +137,18 @@ export function useVisitedStops(routeId: string) {
     return remaining;
   };
 
+  const getRouteProgressSummary = (totalStops: number) => {
+    const safeTotal = Number.isFinite(totalStops) && totalStops > 0 ? Math.floor(totalStops) : 0;
+    return {
+      visitedCount: visited.length,
+      totalStops: safeTotal,
+      remainingCount: getRemainingStopsCount(safeTotal),
+      completionPercentage: getCompletionPercentage(safeTotal),
+      isCompleted: isRouteCompleted(safeTotal),
+      nextStopIndex: getNextUnvisitedStopIndex(safeTotal),
+    };
+  };
+
   return {
     visited,
     visitedCount: visited.length,
@@ -148,6 +160,7 @@ export function useVisitedStops(routeId: string) {
     getNextUnvisitedStopIndex,
     getUnvisitedStopIndices,
     getVisitedStopIndices,
+    getRouteProgressSummary,
     isRouteCompleted,
     markStopVisited,
     unmarkStopVisited,
