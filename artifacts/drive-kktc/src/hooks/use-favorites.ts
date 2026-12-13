@@ -104,6 +104,19 @@ export function useFavorites() {
     persistFavorites(next);
   };
 
+  const toggleAllFavorites = (routeIds: string[]) => {
+    const normalizedIds = Array.from(new Set(routeIds.map((id) => id.trim()).filter(Boolean)));
+    if (normalizedIds.length === 0) return;
+    setFavorites((prev) => {
+      const allPresent = normalizedIds.every((id) => prev.includes(id));
+      const next = allPresent
+        ? prev.filter((id) => !normalizedIds.includes(id))
+        : Array.from(new Set([...prev, ...normalizedIds]));
+      persistFavorites(next);
+      return next;
+    });
+  };
+
   return {
     favorites,
     favoriteCount: favorites.length,
@@ -112,6 +125,7 @@ export function useFavorites() {
     removeFavorite,
     setFavoriteBatch,
     replaceFavorites,
+    toggleAllFavorites,
     getFavoriteCountInList,
     getFavoritesSnapshot,
     toggleFavorite,
