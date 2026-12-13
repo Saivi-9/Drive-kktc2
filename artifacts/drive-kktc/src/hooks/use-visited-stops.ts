@@ -149,6 +149,16 @@ export function useVisitedStops(routeId: string) {
     };
   };
 
+  const getCompletedMilestones = (totalStops: number) => {
+    const pct = getCompletionPercentage(totalStops);
+    return {
+      quarterReached: pct >= 25,
+      halfReached: pct >= 50,
+      threeQuartersReached: pct >= 75,
+      completed: isRouteCompleted(totalStops),
+    };
+  };
+
   return {
     visited,
     visitedCount: visited.length,
@@ -161,6 +171,7 @@ export function useVisitedStops(routeId: string) {
     getUnvisitedStopIndices,
     getVisitedStopIndices,
     getRouteProgressSummary,
+    getCompletedMilestones,
     isRouteCompleted,
     markStopVisited,
     unmarkStopVisited,
