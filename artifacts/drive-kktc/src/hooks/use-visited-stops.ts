@@ -159,6 +159,11 @@ export function useVisitedStops(routeId: string) {
     };
   };
 
+  const getLastVisitedStopIndex = (): number | null => {
+    if (visited.length === 0) return null;
+    return Math.max(...visited);
+  };
+
   return {
     visited,
     visitedCount: visited.length,
@@ -168,6 +173,7 @@ export function useVisitedStops(routeId: string) {
     getVisitedRatio,
     getRemainingStopsCount,
     getNextUnvisitedStopIndex,
+    getLastVisitedStopIndex,
     getUnvisitedStopIndices,
     getVisitedStopIndices,
     getRouteProgressSummary,
