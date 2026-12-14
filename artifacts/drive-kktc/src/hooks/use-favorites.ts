@@ -117,6 +117,19 @@ export function useFavorites() {
     });
   };
 
+  const filterFavoriteIds = (routeIds: string[]): string[] => {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const rawId of routeIds) {
+      const id = rawId.trim();
+      if (id && !seen.has(id) && favorites.includes(id)) {
+        seen.add(id);
+        result.push(id);
+      }
+    }
+    return result;
+  };
+
   return {
     favorites,
     favoriteCount: favorites.length,
@@ -126,6 +139,7 @@ export function useFavorites() {
     setFavoriteBatch,
     replaceFavorites,
     toggleAllFavorites,
+    filterFavoriteIds,
     getFavoriteCountInList,
     getFavoritesSnapshot,
     toggleFavorite,
