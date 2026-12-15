@@ -4,7 +4,12 @@ import { CalendarDays, Car, Check, Printer, RotateCcw, Trash2 } from "lucide-rea
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/data/routes";
-import { sanitizeSelectedRouteIds, summarizeDayPlan, toggleRouteSelection } from "@/lib/route-planner";
+import {
+  estimateRouteFuel,
+  sanitizeSelectedRouteIds,
+  summarizeDayPlan,
+  toggleRouteSelection,
+} from "@/lib/route-planner";
 
 const PLANNER_STORAGE_KEY = "drivekktc-day-plan";
 
@@ -37,6 +42,7 @@ export default function Planner() {
 
   const plan = useMemo(() => routes.filter((route) => selected.includes(route.id)), [selected]);
   const summary = useMemo(() => summarizeDayPlan(plan), [plan]);
+  const fuelEstimate = useMemo(() => estimateRouteFuel(summary.totalDistanceKm), [summary.totalDistanceKm]);
 
   const toggle = (id: string) => {
     setSelected((items) => {
@@ -108,6 +114,10 @@ export default function Planner() {
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Distance</span>
                       <strong>{summary.totalDistanceKm} km</strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Estimated fuel</span>
+                      <strong>~{fuelEstimate.estimatedLiters.toFixed(1)} L</strong>
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Driving time</span>

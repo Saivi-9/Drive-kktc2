@@ -1,5 +1,21 @@
 export type RouteDifficulty = "Easy" | "Moderate" | "Challenging";
 export type QuickRouteFilter = "all" | "short" | "family" | "coast" | "free";
+export type RouteSortOption =
+  | "recommended"
+  | "shortest-drive"
+  | "shortest-distance"
+  | "easiest"
+  | "most-stops";
+
+export interface FuelEstimateOptions {
+  consumptionLitersPer100Km?: number;
+  fuelPricePerLiter?: number;
+}
+
+export interface FuelEstimate {
+  estimatedLiters: number;
+  estimatedCost: number;
+}
 
 export interface PlannerStopLike {
   entryFee: string;
@@ -163,4 +179,87 @@ export function filterRoutesByQuery<T extends PlannerRouteLike>(
 
     return matchesSearch && matchesCategory && matchesDifficulty && matchesQuick;
   });
+}
+
+/**
+ * Return a non-mutating copy of the route catalog sorted according to the requested planner ordering.
+ */
+export function sortRoutesForPlanner<T extends PlannerRouteLike>(
+  catalog: readonly T[],
+  sortBy: RouteSortOption,
+): T[] {
+  const copy = [...catalog];
+  if (sortBy === "recommended") {
+    return copy;
+  }
+
+  return copy.sort((a, b) => {
+    switch (sortBy) {
+      case "shortest-drive":
+        return a.drivingTimeHours - b.drivingTimeHours || a.distanceKm - b.distanceKm;
+      case "shortest-distance":
+        return a.distanceKm - b.distanceKm || a.drivingTimeHours - b.drivingTimeHours;
+      case "easiest":
+        return DIFFICULTY_RANK[a.difficulty] - DIFFICULTY_RANK[b.difficulty] || a.drivingTimeHours - b.drivingTimeHours;
+      case "most-stops":
+        return b.stops.length - a.stops.length || a.drivingTimeHours - b.drivingTimeHours;
+    }
+  });
+}
+
+/**
+ * Estimate fuel consumption (litres) and cost for a total driving distance in kilometres.
+ */
+export function estimateRouteFuel(
+  totalDistanceKm: number,
+  options: FuelEstimateOptions = {},
+): FuelEstimate {
+  const safeDistance = Number.isFinite(totalDistanceKm) && totalDistanceKm > 0 ? totalDistanceKm : 0;
+  const consumption =
+    options.consumptionLitersPer100Km !== undefined &&
+    Number.isFinite(options.consumptionLitersPer100Km) &&
+    options.consumptionLitersPer100Km > 0
+      ? options.consumptionLitersPer100Km
+      : 7.5;
+  const price =
+    options.fuelPricePerLiter !== undefined &&
+    Number.isFinite(options.fuelPricePerLiter) &&
+    options.fuelPricePerLiter >= 0
+      ? options.fuelPricePerLiter
+      : 1.45;
+
+  const liters = (safeDistance / 100) * consumption;
+  return {
+    estimatedLiters: roundOneDecimal(liters),
+    estimatedCost: Math.round(liters * price * 100) / 100,
+  };
+}
+
+/**
+ * Suggest the next unselected route that fits within a comfortable daily active-hours budget.
+ */
+export function getNextRecommendedRoute<T extends PlannerRouteLike>(
+  catalog: readonly T[],
+  selectedIds: readonly string[],
+  maxTotalActiveHours = 8,
+): T | null {
+  const selectedSet = new Set(selectedIds.map((id) => id.trim()).filter(Boolean));
+  const currentActiveHours = catalog
+    .filter((route) => selectedSet.has(route.id))
+    .reduce((sum, route) => sum + route.drivingTimeHours + route.walkingTimeHours, 0);
+
+  const safeMaxHours = Number.isFinite(maxTotalActiveHours) && maxTotalActiveHours > 0 ? maxTotalActiveHours : 8;
+  const candidates = catalog.filter((route) => {
+    if (selectedSet.has(route.id)) return false;
+    const candidateActiveHours = route.drivingTimeHours + route.walkingTimeHours;
+    return currentActiveHours + candidateActiveHours <= safeMaxHours;
+  });
+
+  if (candidates.length === 0) return null;
+
+  return candidates.sort(
+    (a, b) =>
+      b.stops.length - a.stops.length ||
+      a.drivingTimeHours + a.walkingTimeHours - (b.drivingTimeHours + b.walkingTimeHours),
+  )[0];
 }
