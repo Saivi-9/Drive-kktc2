@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  estimateRouteFuel,
   filterRoutesByQuery,
+  getNextRecommendedRoute,
   sanitizeSelectedRouteIds,
+  sortRoutesForPlanner,
   summarizeDayPlan,
   toggleRouteSelection,
 } from "../src/lib/route-planner.ts";
@@ -110,4 +113,58 @@ test("filterRoutesByQuery filters by search, category, difficulty, quickFilter, 
     filterRoutesByQuery(sampleRoutes, { savedOnly: true, isFavorite: (id) => id === "r3" }).map((r) => r.id),
     ["r3"],
   );
+});
+
+test("sortRoutesForPlanner orders routes without mutating input catalog", () => {
+  const originalOrder = sampleRoutes.map((r) => r.id);
+  assert.deepEqual(
+    sortRoutesForPlanner(sampleRoutes, "recommended").map((r) => r.id),
+    originalOrder,
+  );
+  assert.deepEqual(
+    sortRoutesForPlanner(sampleRoutes, "shortest-drive").map((r) => r.id),
+    ["r2", "r1", "r3"],
+  );
+  assert.deepEqual(
+    sortRoutesForPlanner(sampleRoutes, "shortest-distance").map((r) => r.id),
+    ["r2", "r1", "r3"],
+  );
+  assert.deepEqual(
+    sortRoutesForPlanner(sampleRoutes, "easiest").map((r) => r.id),
+    ["r2", "r1", "r3"],
+  );
+  assert.deepEqual(
+    sortRoutesForPlanner(sampleRoutes, "most-stops").map((r) => r.id),
+    ["r3", "r1", "r2"],
+  );
+  assert.deepEqual(
+    sampleRoutes.map((r) => r.id),
+    originalOrder,
+  );
+});
+
+test("estimateRouteFuel calculates fuel liters and cost with safe clamping", () => {
+  assert.deepEqual(estimateRouteFuel(100), {
+    estimatedLiters: 7.5,
+    estimatedCost: 10.88,
+  });
+  assert.deepEqual(
+    estimateRouteFuel(200, { consumptionLitersPer100Km: 6, fuelPricePerLiter: 1.5 }),
+    { estimatedLiters: 12, estimatedCost: 18 },
+  );
+  assert.deepEqual(estimateRouteFuel(-50), {
+    estimatedLiters: 0,
+    estimatedCost: 0,
+  });
+  assert.deepEqual(estimateRouteFuel(Number.NaN), {
+    estimatedLiters: 0,
+    estimatedCost: 0,
+  });
+});
+
+test("getNextRecommendedRoute selects best unselected fit within active-hour budget", () => {
+  assert.equal(getNextRecommendedRoute(sampleRoutes, [])?.id, "r3");
+  assert.equal(getNextRecommendedRoute(sampleRoutes, ["r2"], 9)?.id, "r1");
+  assert.equal(getNextRecommendedRoute(sampleRoutes, ["r1"], 8), null);
+  assert.equal(getNextRecommendedRoute(sampleRoutes, ["r1", "r2", "r3"]), null);
 });
