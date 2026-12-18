@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  classifyDayPlanPace,
+  countFreeAndPaidStops,
+  estimateRecommendedTripDays,
   estimateRouteFuel,
   filterRoutesByQuery,
   getNextRecommendedRoute,
@@ -167,4 +170,41 @@ test("getNextRecommendedRoute selects best unselected fit within active-hour bud
   assert.equal(getNextRecommendedRoute(sampleRoutes, ["r2"], 9)?.id, "r1");
   assert.equal(getNextRecommendedRoute(sampleRoutes, ["r1"], 8), null);
   assert.equal(getNextRecommendedRoute(sampleRoutes, ["r1", "r2", "r3"]), null);
+});
+
+test("countFreeAndPaidStops summarizes free vs paid stop counts and ratio", () => {
+  assert.deepEqual(countFreeAndPaidStops([]), {
+    totalStops: 0,
+    freeStops: 0,
+    paidStops: 0,
+    freeRatio: 0,
+  });
+  assert.deepEqual(countFreeAndPaidStops([sampleRoutes[0], sampleRoutes[1]]), {
+    totalStops: 3,
+    freeStops: 2,
+    paidStops: 1,
+    freeRatio: 0.67,
+  });
+  assert.deepEqual(countFreeAndPaidStops([sampleRoutes[2]]), {
+    totalStops: 3,
+    freeStops: 0,
+    paidStops: 3,
+    freeRatio: 0,
+  });
+});
+
+test("classifyDayPlanPace and estimateRecommendedTripDays evaluate trip pacing safely", () => {
+  assert.equal(classifyDayPlanPace(-1), "relaxed");
+  assert.equal(classifyDayPlanPace(Number.NaN), "relaxed");
+  assert.equal(classifyDayPlanPace(4), "relaxed");
+  assert.equal(classifyDayPlanPace(6.5), "balanced");
+  assert.equal(classifyDayPlanPace(8.5), "packed");
+  assert.equal(classifyDayPlanPace(11.2), "multi-day");
+
+  assert.equal(estimateRecommendedTripDays(0), 0);
+  assert.equal(estimateRecommendedTripDays(-4), 0);
+  assert.equal(estimateRecommendedTripDays(5.5), 1);
+  assert.equal(estimateRecommendedTripDays(11.7), 2);
+  assert.equal(estimateRecommendedTripDays(12, 4), 3);
+  assert.equal(estimateRecommendedTripDays(10, 0), 2);
 });
