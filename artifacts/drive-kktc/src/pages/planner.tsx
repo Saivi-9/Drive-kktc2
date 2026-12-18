@@ -5,6 +5,8 @@ import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/data/routes";
 import {
+  classifyDayPlanPace,
+  countFreeAndPaidStops,
   estimateRouteFuel,
   sanitizeSelectedRouteIds,
   summarizeDayPlan,
@@ -43,6 +45,11 @@ export default function Planner() {
   const plan = useMemo(() => routes.filter((route) => selected.includes(route.id)), [selected]);
   const summary = useMemo(() => summarizeDayPlan(plan), [plan]);
   const fuelEstimate = useMemo(() => estimateRouteFuel(summary.totalDistanceKm), [summary.totalDistanceKm]);
+  const stopFees = useMemo(() => countFreeAndPaidStops(plan), [plan]);
+  const paceLabel = useMemo(() => {
+    const pace = classifyDayPlanPace(summary.totalActiveHours);
+    return pace === "multi-day" ? "Multi-day" : pace.charAt(0).toUpperCase() + pace.slice(1);
+  }, [summary.totalActiveHours]);
 
   const toggle = (id: string) => {
     setSelected((items) => {
@@ -109,7 +116,13 @@ export default function Planner() {
                   <div className="my-6 space-y-3 text-sm">
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Stops</span>
-                      <strong>{summary.totalStops}</strong>
+                      <strong>
+                        {summary.totalStops} ({stopFees.freeStops} free)
+                      </strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Trip pace</span>
+                      <strong>{paceLabel}</strong>
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Distance</span>

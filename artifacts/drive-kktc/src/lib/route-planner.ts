@@ -1,11 +1,19 @@
 export type RouteDifficulty = "Easy" | "Moderate" | "Challenging";
 export type QuickRouteFilter = "all" | "short" | "family" | "coast" | "free";
+export type DayPlanPace = "relaxed" | "balanced" | "packed" | "multi-day";
 export type RouteSortOption =
   | "recommended"
   | "shortest-drive"
   | "shortest-distance"
   | "easiest"
   | "most-stops";
+
+export interface StopFeeBreakdown {
+  totalStops: number;
+  freeStops: number;
+  paidStops: number;
+  freeRatio: number;
+}
 
 export interface FuelEstimateOptions {
   consumptionLitersPer100Km?: number;
@@ -262,4 +270,59 @@ export function getNextRecommendedRoute<T extends PlannerRouteLike>(
       b.stops.length - a.stops.length ||
       a.drivingTimeHours + a.walkingTimeHours - (b.drivingTimeHours + b.walkingTimeHours),
   )[0];
+}
+
+/**
+ * Count free versus paid stops across the selected routes in a day plan.
+ */
+export function countFreeAndPaidStops(selectedRoutes: readonly PlannerRouteLike[]): StopFeeBreakdown {
+  let totalStops = 0;
+  let freeStops = 0;
+
+  for (const route of selectedRoutes) {
+    for (const stop of route.stops) {
+      totalStops += 1;
+      if (stop.entryFee.trim().toLowerCase().includes("free")) {
+        freeStops += 1;
+      }
+    }
+  }
+
+  const paidStops = totalStops - freeStops;
+  const freeRatio = totalStops > 0 ? Math.round((freeStops / totalStops) * 100) / 100 : 0;
+
+  return {
+    totalStops,
+    freeStops,
+    paidStops,
+    freeRatio,
+  };
+}
+
+/**
+ * Classify the overall daily pacing tier from total active driving + walking hours.
+ */
+export function classifyDayPlanPace(totalActiveHours: number): DayPlanPace {
+  if (!Number.isFinite(totalActiveHours) || totalActiveHours <= 4) {
+    return "relaxed";
+  }
+  if (totalActiveHours <= 7) {
+    return "balanced";
+  }
+  if (totalActiveHours <= 9) {
+    return "packed";
+  }
+  return "multi-day";
+}
+
+/**
+ * Estimate how many comfortable travel days are needed for the combined active hours.
+ */
+export function estimateRecommendedTripDays(totalActiveHours: number, maxHoursPerDay = 7): number {
+  if (!Number.isFinite(totalActiveHours) || totalActiveHours <= 0) {
+    return 0;
+  }
+  const safeHoursPerDay =
+    Number.isFinite(maxHoursPerDay) && maxHoursPerDay > 0 ? maxHoursPerDay : 7;
+  return Math.ceil(totalActiveHours / safeHoursPerDay);
 }
