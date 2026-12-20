@@ -6,9 +6,11 @@ import {
   estimateRecommendedTripDays,
   estimateRouteFuel,
   filterRoutesByQuery,
+  formatDayPlanShareText,
   getNextRecommendedRoute,
   sanitizeSelectedRouteIds,
   sortRoutesForPlanner,
+  splitDayPlanIntoDays,
   summarizeDayPlan,
   toggleRouteSelection,
 } from "../src/lib/route-planner.ts";
@@ -207,4 +209,50 @@ test("classifyDayPlanPace and estimateRecommendedTripDays evaluate trip pacing s
   assert.equal(estimateRecommendedTripDays(11.7), 2);
   assert.equal(estimateRecommendedTripDays(12, 4), 3);
   assert.equal(estimateRecommendedTripDays(10, 0), 2);
+});
+
+test("splitDayPlanIntoDays partitions routes into balanced day buckets", () => {
+  assert.deepEqual(splitDayPlanIntoDays([]), []);
+
+  const singleDay = splitDayPlanIntoDays([sampleRoutes[1]], 7);
+  assert.equal(singleDay.length, 1);
+  assert.equal(singleDay[0].dayNumber, 1);
+  assert.equal(singleDay[0].totalActiveHours, 3.5);
+  assert.equal(singleDay[0].totalStops, 1);
+
+  const multiDay = splitDayPlanIntoDays(sampleRoutes, 7);
+  assert.equal(multiDay.length, 3);
+  assert.deepEqual(
+    multiDay.map((bucket) => bucket.routes.map((route) => route.id)),
+    [["r1"], ["r2"], ["r3"]],
+  );
+
+  const generousBudget = splitDayPlanIntoDays([sampleRoutes[0], sampleRoutes[1], sampleRoutes[2]], 9);
+  assert.equal(generousBudget.length, 2);
+  assert.deepEqual(
+    generousBudget[0].routes.map((route) => route.id),
+    ["r1", "r2"],
+  );
+  assert.equal(generousBudget[0].totalActiveHours, 9);
+  assert.equal(generousBudget[0].totalDistanceKm, 192.5);
+  assert.deepEqual(
+    generousBudget[1].routes.map((route) => route.id),
+    ["r3"],
+  );
+});
+
+test("formatDayPlanShareText formats empty, single-day, and multi-day itineraries", () => {
+  assert.match(formatDayPlanShareText([]), /No routes selected\./);
+
+  const singleDayText = formatDayPlanShareText([sampleRoutes[1]]);
+  assert.match(singleDayText, /Drive KKTC Day Plan \(1 route\)/);
+  assert.match(singleDayText, /Distance: 64\.5 km \| Active time: 3\.5 hrs \| Pace: relaxed/);
+  assert.match(singleDayText, /Selected routes:/);
+  assert.match(singleDayText, /1\. Family Beach Day \(64\.5 km, Easy\)/);
+
+  const multiDayText = formatDayPlanShareText([sampleRoutes[0], sampleRoutes[2]], { maxHoursPerDay: 7 });
+  assert.match(multiDayText, /Drive KKTC Day Plan \(2 routes\)/);
+  assert.match(multiDayText, /Suggested 2-day split:/);
+  assert.match(multiDayText, /Day 1: Forgotten Kingdoms/);
+  assert.match(multiDayText, /Day 2: Five Finger Mountain Pass/);
 });

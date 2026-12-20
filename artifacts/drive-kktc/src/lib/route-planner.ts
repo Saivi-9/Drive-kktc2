@@ -15,6 +15,18 @@ export interface StopFeeBreakdown {
   freeRatio: number;
 }
 
+export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
+  dayNumber: number;
+  routes: T[];
+  totalStops: number;
+  totalDistanceKm: number;
+  totalActiveHours: number;
+}
+
+export interface DayPlanShareOptions extends FuelEstimateOptions {
+  maxHoursPerDay?: number;
+}
+
 export interface FuelEstimateOptions {
   consumptionLitersPer100Km?: number;
   fuelPricePerLiter?: number;
@@ -325,4 +337,95 @@ export function estimateRecommendedTripDays(totalActiveHours: number, maxHoursPe
   const safeHoursPerDay =
     Number.isFinite(maxHoursPerDay) && maxHoursPerDay > 0 ? maxHoursPerDay : 7;
   return Math.ceil(totalActiveHours / safeHoursPerDay);
+}
+
+/**
+ * Partition selected routes sequentially into day buckets without exceeding the daily active-hours budget
+ * (a single route exceeding the budget is placed in its own day bucket).
+ */
+export function splitDayPlanIntoDays<T extends PlannerRouteLike>(
+  selectedRoutes: readonly T[],
+  maxHoursPerDay = 7,
+): DayBucket<T>[] {
+  if (selectedRoutes.length === 0) {
+    return [];
+  }
+
+  const safeBudget = Number.isFinite(maxHoursPerDay) && maxHoursPerDay > 0 ? maxHoursPerDay : 7;
+  const buckets: DayBucket<T>[] = [];
+  let currentRoutes: T[] = [];
+  let currentStops = 0;
+  let currentDistance = 0;
+  let currentActiveHours = 0;
+
+  const flushBucket = () => {
+    if (currentRoutes.length === 0) return;
+    buckets.push({
+      dayNumber: buckets.length + 1,
+      routes: currentRoutes,
+      totalStops: currentStops,
+      totalDistanceKm: roundOneDecimal(currentDistance),
+      totalActiveHours: roundOneDecimal(currentActiveHours),
+    });
+    currentRoutes = [];
+    currentStops = 0;
+    currentDistance = 0;
+    currentActiveHours = 0;
+  };
+
+  for (const route of selectedRoutes) {
+    const routeActiveHours = route.drivingTimeHours + route.walkingTimeHours;
+    if (currentRoutes.length > 0 && currentActiveHours + routeActiveHours > safeBudget) {
+      flushBucket();
+    }
+    currentRoutes.push(route);
+    currentStops += route.stops.length;
+    currentDistance += route.distanceKm;
+    currentActiveHours += routeActiveHours;
+  }
+
+  flushBucket();
+  return buckets;
+}
+
+/**
+ * Format a plain-text itinerary summary for clipboard sharing or printable notes.
+ */
+export function formatDayPlanShareText(
+  selectedRoutes: readonly PlannerRouteLike[],
+  options: DayPlanShareOptions = {},
+): string {
+  if (selectedRoutes.length === 0) {
+    return "Drive KKTC Day Plan\nNo routes selected.";
+  }
+
+  const summary = summarizeDayPlan(selectedRoutes);
+  const fuel = estimateRouteFuel(summary.totalDistanceKm, options);
+  const fees = countFreeAndPaidStops(selectedRoutes);
+  const pace = classifyDayPlanPace(summary.totalActiveHours);
+  const days = splitDayPlanIntoDays(selectedRoutes, options.maxHoursPerDay);
+
+  const lines: string[] = [
+    `Drive KKTC Day Plan (${summary.routeCount} route${summary.routeCount > 1 ? "s" : ""})`,
+    `Distance: ${summary.totalDistanceKm} km | Active time: ${summary.totalActiveHours.toFixed(1)} hrs | Pace: ${pace}`,
+    `Stops: ${summary.totalStops} (${fees.freeStops} free, ${fees.paidStops} paid) | Est. fuel: ~${fuel.estimatedLiters.toFixed(1)} L`,
+    "",
+  ];
+
+  if (days.length > 1) {
+    lines.push(`Suggested ${days.length}-day split:`);
+    for (const bucket of days) {
+      const titles = bucket.routes.map((route) => route.title).join(", ");
+      lines.push(
+        `Day ${bucket.dayNumber}: ${titles} (${bucket.totalDistanceKm} km, ${bucket.totalActiveHours.toFixed(1)} hrs)`,
+      );
+    }
+  } else {
+    lines.push("Selected routes:");
+    selectedRoutes.forEach((route, idx) => {
+      lines.push(`${idx + 1}. ${route.title} (${route.distanceKm} km, ${route.difficulty})`);
+    });
+  }
+
+  return lines.join("\n");
 }

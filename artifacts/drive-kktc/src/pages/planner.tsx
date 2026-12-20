@@ -9,6 +9,7 @@ import {
   countFreeAndPaidStops,
   estimateRouteFuel,
   sanitizeSelectedRouteIds,
+  splitDayPlanIntoDays,
   summarizeDayPlan,
   toggleRouteSelection,
 } from "@/lib/route-planner";
@@ -46,6 +47,7 @@ export default function Planner() {
   const summary = useMemo(() => summarizeDayPlan(plan), [plan]);
   const fuelEstimate = useMemo(() => estimateRouteFuel(summary.totalDistanceKm), [summary.totalDistanceKm]);
   const stopFees = useMemo(() => countFreeAndPaidStops(plan), [plan]);
+  const dayBuckets = useMemo(() => splitDayPlanIntoDays(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
     return pace === "multi-day" ? "Multi-day" : pace.charAt(0).toUpperCase() + pace.slice(1);
@@ -122,7 +124,10 @@ export default function Planner() {
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Trip pace</span>
-                      <strong>{paceLabel}</strong>
+                      <strong>
+                        {paceLabel}
+                        {dayBuckets.length > 1 ? ` (${dayBuckets.length} days)` : ""}
+                      </strong>
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Distance</span>
