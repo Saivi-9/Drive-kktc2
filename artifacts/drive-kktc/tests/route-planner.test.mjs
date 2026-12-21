@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import {
   classifyDayPlanPace,
   countFreeAndPaidStops,
+  estimateEntryFeeRange,
   estimateRecommendedTripDays,
   estimateRouteFuel,
   filterRoutesByQuery,
   formatDayPlanShareText,
   getNextRecommendedRoute,
+  reorderSelectedRouteIds,
   sanitizeSelectedRouteIds,
   sortRoutesForPlanner,
   splitDayPlanIntoDays,
@@ -255,4 +257,45 @@ test("formatDayPlanShareText formats empty, single-day, and multi-day itinerarie
   assert.match(multiDayText, /Suggested 2-day split:/);
   assert.match(multiDayText, /Day 1: Forgotten Kingdoms/);
   assert.match(multiDayText, /Day 2: Five Finger Mountain Pass/);
+});
+
+test("reorderSelectedRouteIds moves items up/down safely without mutating input", () => {
+  const initial = ["r1", "r2", "r3"];
+  assert.deepEqual(reorderSelectedRouteIds(initial, "r2", "up"), ["r2", "r1", "r3"]);
+  assert.deepEqual(reorderSelectedRouteIds(initial, "r2", "down"), ["r1", "r3", "r2"]);
+  assert.deepEqual(reorderSelectedRouteIds(initial, "r1", "up"), ["r1", "r2", "r3"]);
+  assert.deepEqual(reorderSelectedRouteIds(initial, "r3", "down"), ["r1", "r2", "r3"]);
+  assert.deepEqual(reorderSelectedRouteIds(initial, "missing", "up"), ["r1", "r2", "r3"]);
+  assert.deepEqual(initial, ["r1", "r2", "r3"]);
+});
+
+test("estimateEntryFeeRange aggregates free, fixed, range, and unpriced stop fees", () => {
+  assert.deepEqual(estimateEntryFeeRange([]), {
+    minTry: 0,
+    maxTry: 0,
+    parsedPaidStops: 0,
+    unpricedPaidStops: 0,
+  });
+
+  assert.deepEqual(estimateEntryFeeRange([sampleRoutes[0], sampleRoutes[2]]), {
+    minTry: 105,
+    maxTry: 105,
+    parsedPaidStops: 4,
+    unpricedPaidStops: 0,
+  });
+
+  const mixedRoute = {
+    ...sampleRoutes[0],
+    stops: [
+      { entryFee: "Free" },
+      { entryFee: "20-35 TRY" },
+      { entryFee: "Optional donation" },
+    ],
+  };
+  assert.deepEqual(estimateEntryFeeRange([mixedRoute]), {
+    minTry: 20,
+    maxTry: 35,
+    parsedPaidStops: 1,
+    unpricedPaidStops: 1,
+  });
 });
