@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { CalendarDays, Car, Check, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Car, Check, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/data/routes";
 import {
   classifyDayPlanPace,
   countFreeAndPaidStops,
+  estimateEntryFeeRange,
   estimateRouteFuel,
+  reorderSelectedRouteIds,
   sanitizeSelectedRouteIds,
   splitDayPlanIntoDays,
   summarizeDayPlan,
@@ -43,10 +45,16 @@ export default function Planner() {
     }
   };
 
-  const plan = useMemo(() => routes.filter((route) => selected.includes(route.id)), [selected]);
+  const plan = useMemo(() => {
+    const byId = new Map(routes.map((route) => [route.id, route]));
+    return selected
+      .map((id) => byId.get(id))
+      .filter((route): route is (typeof routes)[number] => route !== undefined);
+  }, [selected]);
   const summary = useMemo(() => summarizeDayPlan(plan), [plan]);
   const fuelEstimate = useMemo(() => estimateRouteFuel(summary.totalDistanceKm), [summary.totalDistanceKm]);
   const stopFees = useMemo(() => countFreeAndPaidStops(plan), [plan]);
+  const entryFeeRange = useMemo(() => estimateEntryFeeRange(plan), [plan]);
   const dayBuckets = useMemo(() => splitDayPlanIntoDays(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
@@ -56,6 +64,14 @@ export default function Planner() {
   const toggle = (id: string) => {
     setSelected((items) => {
       const next = toggleRouteSelection(items, id);
+      persistSelection(next);
+      return next;
+    });
+  };
+
+  const move = (id: string, direction: "up" | "down") => {
+    setSelected((items) => {
+      const next = reorderSelectedRouteIds(items, id, direction);
       persistSelection(next);
       return next;
     });
@@ -137,6 +153,16 @@ export default function Planner() {
                       <span className="text-muted-foreground">Estimated fuel</span>
                       <strong>~{fuelEstimate.estimatedLiters.toFixed(1)} L</strong>
                     </p>
+                    {entryFeeRange.maxTry > 0 && (
+                      <p className="flex justify-between">
+                        <span className="text-muted-foreground">Est. entry fees</span>
+                        <strong>
+                          {entryFeeRange.minTry === entryFeeRange.maxTry
+                            ? `~${entryFeeRange.minTry} TRY`
+                            : `~${entryFeeRange.minTry}–${entryFeeRange.maxTry} TRY`}
+                        </strong>
+                      </p>
+                    )}
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Driving time</span>
                       <strong>{summary.totalDrivingHours.toFixed(1)} hrs</strong>
@@ -153,14 +179,38 @@ export default function Planner() {
                     )}
                   </div>
                   <div className="border-t pt-4 space-y-2">
-                    {plan.map((route) => (
+                    {plan.map((route, index) => (
                       <div key={route.id} className="flex items-center justify-between gap-2 text-sm">
-                        <Link href={`/routes/${route.slug}`} className="hover:text-primary">
+                        <Link href={`/routes/${route.slug}`} className="hover:text-primary truncate">
                           {route.title}
                         </Link>
-                        <button type="button" onClick={() => toggle(route.id)} aria-label={`Remove ${route.title}`}>
-                          <Trash2 className="w-4 h-4 text-muted-foreground" />
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {plan.length > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => move(route.id, "up")}
+                                disabled={index === 0}
+                                aria-label={`Move ${route.title} up`}
+                                className="disabled:opacity-30"
+                              >
+                                <ArrowUp className="w-4 h-4 text-muted-foreground" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => move(route.id, "down")}
+                                disabled={index === plan.length - 1}
+                                aria-label={`Move ${route.title} down`}
+                                className="disabled:opacity-30"
+                              >
+                                <ArrowDown className="w-4 h-4 text-muted-foreground" />
+                              </button>
+                            </>
+                          )}
+                          <button type="button" onClick={() => toggle(route.id)} aria-label={`Remove ${route.title}`}>
+                            <Trash2 className="w-4 h-4 text-muted-foreground" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

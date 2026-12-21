@@ -15,6 +15,13 @@ export interface StopFeeBreakdown {
   freeRatio: number;
 }
 
+export interface EntryFeeRange {
+  minTry: number;
+  maxTry: number;
+  parsedPaidStops: number;
+  unpricedPaidStops: number;
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -428,4 +435,71 @@ export function formatDayPlanShareText(
   }
 
   return lines.join("\n");
+}
+
+/**
+ * Move a selected route ID one position up or down without mutating the input array.
+ */
+export function reorderSelectedRouteIds(
+  selectedIds: readonly string[],
+  routeId: string,
+  direction: "up" | "down",
+): string[] {
+  const normalizedId = routeId.trim();
+  const index = selectedIds.indexOf(normalizedId);
+  if (index === -1) return [...selectedIds];
+
+  const targetIndex = direction === "up" ? index - 1 : index + 1;
+  if (targetIndex < 0 || targetIndex >= selectedIds.length) {
+    return [...selectedIds];
+  }
+
+  const next = [...selectedIds];
+  [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+  return next;
+}
+
+/**
+ * Estimate cumulative TRY entry-fee bounds from stop fee strings across selected routes.
+ */
+export function estimateEntryFeeRange(selectedRoutes: readonly PlannerRouteLike[]): EntryFeeRange {
+  let minTry = 0;
+  let maxTry = 0;
+  let parsedPaidStops = 0;
+  let unpricedPaidStops = 0;
+
+  for (const route of selectedRoutes) {
+    for (const stop of route.stops) {
+      const normalized = stop.entryFee.trim().toLowerCase();
+      if (!normalized || normalized.includes("free")) {
+        continue;
+      }
+
+      const matches = normalized.match(/\d+(?:\.\d+)?/g);
+      if (!matches || matches.length === 0) {
+        unpricedPaidStops += 1;
+        continue;
+      }
+
+      const amounts = matches
+        .map((token) => Number.parseFloat(token))
+        .filter((value) => Number.isFinite(value) && value >= 0);
+
+      if (amounts.length === 0) {
+        unpricedPaidStops += 1;
+        continue;
+      }
+
+      parsedPaidStops += 1;
+      minTry += Math.min(...amounts);
+      maxTry += Math.max(...amounts);
+    }
+  }
+
+  return {
+    minTry: Math.round(minTry),
+    maxTry: Math.round(maxTry),
+    parsedPaidStops,
+    unpricedPaidStops,
+  };
 }
