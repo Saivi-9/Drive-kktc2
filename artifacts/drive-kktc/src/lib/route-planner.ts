@@ -22,6 +22,18 @@ export interface EntryFeeRange {
   unpricedPaidStops: number;
 }
 
+export interface CategoryCoverage {
+  category: string;
+  count: number;
+}
+
+export interface ActiveTimeBreakdown {
+  drivingHours: number;
+  walkingHours: number;
+  drivingSharePercent: number;
+  walkingSharePercent: number;
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -502,4 +514,88 @@ export function estimateEntryFeeRange(selectedRoutes: readonly PlannerRouteLike[
     parsedPaidStops,
     unpricedPaidStops,
   };
+}
+
+/**
+ * Count how many times each category appears across selected routes, sorted by frequency then name.
+ */
+export function summarizeRouteCategories(
+  selectedRoutes: readonly PlannerRouteLike[],
+): CategoryCoverage[] {
+  const counts = new Map<string, number>();
+
+  for (const route of selectedRoutes) {
+    for (const rawCategory of route.category) {
+      const category = rawCategory.trim();
+      if (!category) continue;
+      counts.set(category, (counts.get(category) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(counts.entries())
+    .map(([category, count]) => ({ category, count }))
+    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category));
+}
+
+/**
+ * Compute driving vs. walking hours and percentage breakdown for selected routes.
+ */
+export function calculateActiveTimeBreakdown(
+  selectedRoutes: readonly PlannerRouteLike[],
+): ActiveTimeBreakdown {
+  const summary = summarizeDayPlan(selectedRoutes);
+  const total = summary.totalDrivingHours + summary.totalWalkingHours;
+  if (total <= 0) {
+    return {
+      drivingHours: 0,
+      walkingHours: 0,
+      drivingSharePercent: 0,
+      walkingSharePercent: 0,
+    };
+  }
+
+  const drivingSharePercent = Math.round((summary.totalDrivingHours / total) * 100);
+  return {
+    drivingHours: summary.totalDrivingHours,
+    walkingHours: summary.totalWalkingHours,
+    drivingSharePercent,
+    walkingSharePercent: 100 - drivingSharePercent,
+  };
+}
+
+/**
+ * Build a shareable /planner path (or full URL when origin is provided) encoding selected route IDs.
+ */
+export function buildPlannerShareUrl(selectedIds: readonly string[], origin?: string): string {
+  const uniqueIds: string[] = [];
+  const seen = new Set<string>();
+  for (const rawId of selectedIds) {
+    const id = rawId.trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    uniqueIds.push(id);
+  }
+
+  const trimmedOrigin = origin?.trim().replace(/\/+$/, "");
+  const basePath = trimmedOrigin ? `${trimmedOrigin}/planner` : "/planner";
+  if (uniqueIds.length === 0) {
+    return basePath;
+  }
+
+  const params = new URLSearchParams({ routes: uniqueIds.join(",") });
+  return `${basePath}?${params.toString()}`;
+}
+
+/**
+ * Parse and validate comma-separated ?routes=... IDs from a URL search string.
+ */
+export function parsePlannerShareQuery(
+  search: string,
+  validRouteIds: readonly string[],
+): string[] {
+  const normalized = search.trim().replace(/^\?/, "");
+  if (!normalized) return [];
+  const rawRoutes = new URLSearchParams(normalized).get("routes");
+  if (!rawRoutes) return [];
+  return sanitizeSelectedRouteIds(rawRoutes.split(","), validRouteIds);
 }

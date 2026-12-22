@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildPlannerShareUrl,
+  calculateActiveTimeBreakdown,
   classifyDayPlanPace,
   countFreeAndPaidStops,
   estimateEntryFeeRange,
@@ -9,11 +11,13 @@ import {
   filterRoutesByQuery,
   formatDayPlanShareText,
   getNextRecommendedRoute,
+  parsePlannerShareQuery,
   reorderSelectedRouteIds,
   sanitizeSelectedRouteIds,
   sortRoutesForPlanner,
   splitDayPlanIntoDays,
   summarizeDayPlan,
+  summarizeRouteCategories,
   toggleRouteSelection,
 } from "../src/lib/route-planner.ts";
 
@@ -298,4 +302,47 @@ test("estimateEntryFeeRange aggregates free, fixed, range, and unpriced stop fee
     parsedPaidStops: 1,
     unpricedPaidStops: 1,
   });
+});
+
+test("summarizeRouteCategories ranks category coverage and calculateActiveTimeBreakdown splits drive/walk", () => {
+  assert.deepEqual(summarizeRouteCategories([]), []);
+  assert.deepEqual(summarizeRouteCategories(sampleRoutes), [
+    { category: "History", count: 2 },
+    { category: "Coastline", count: 1 },
+    { category: "Family Friendly", count: 1 },
+    { category: "Nature", count: 1 },
+    { category: "Photography", count: 1 },
+  ]);
+
+  assert.deepEqual(calculateActiveTimeBreakdown([]), {
+    drivingHours: 0,
+    walkingHours: 0,
+    drivingSharePercent: 0,
+    walkingSharePercent: 0,
+  });
+
+  assert.deepEqual(calculateActiveTimeBreakdown([sampleRoutes[0], sampleRoutes[1]]), {
+    drivingHours: 4,
+    walkingHours: 5,
+    drivingSharePercent: 44,
+    walkingSharePercent: 56,
+  });
+});
+
+test("buildPlannerShareUrl and parsePlannerShareQuery round-trip valid route selections safely", () => {
+  assert.equal(buildPlannerShareUrl([]), "/planner");
+  assert.equal(buildPlannerShareUrl([], "https://drivekktc.com/"), "https://drivekktc.com/planner");
+
+  const sharePath = buildPlannerShareUrl([" r1 ", "r2", "r1", " "]);
+  assert.equal(sharePath, "/planner?routes=r1%2Cr2");
+
+  const fullUrl = buildPlannerShareUrl(["r1", "r3"], "https://drivekktc.com/");
+  assert.equal(fullUrl, "https://drivekktc.com/planner?routes=r1%2Cr3");
+
+  assert.deepEqual(
+    parsePlannerShareQuery("?routes=r1,unknown,r3,r1", ["r1", "r2", "r3"]),
+    ["r1", "r3"],
+  );
+  assert.deepEqual(parsePlannerShareQuery("", ["r1", "r2"]), []);
+  assert.deepEqual(parsePlannerShareQuery("?foo=bar", ["r1", "r2"]), []);
 });
