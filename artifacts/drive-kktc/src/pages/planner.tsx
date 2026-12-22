@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ArrowDown, ArrowUp, CalendarDays, Car, Check, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Car, Check, Copy, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/data/routes";
 import {
+  calculateActiveTimeBreakdown,
   classifyDayPlanPace,
   countFreeAndPaidStops,
   estimateEntryFeeRange,
   estimateRouteFuel,
+  formatDayPlanShareText,
+  parsePlannerShareQuery,
   reorderSelectedRouteIds,
   sanitizeSelectedRouteIds,
   splitDayPlanIntoDays,
   summarizeDayPlan,
+  summarizeRouteCategories,
   toggleRouteSelection,
 } from "@/lib/route-planner";
 
@@ -20,18 +24,36 @@ const PLANNER_STORAGE_KEY = "drivekktc-day-plan";
 
 export default function Planner() {
   const [selected, setSelected] = useState<string[]>([]);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
+    const validIds = routes.map((route) => route.id);
+    const sharedIds = parsePlannerShareQuery(window.location.search, validIds);
+    if (sharedIds.length > 0) {
+      setSelected(sharedIds);
+      try {
+        localStorage.setItem(PLANNER_STORAGE_KEY, JSON.stringify(sharedIds));
+      } catch {
+        /* optional persistence */
+      }
+      return;
+    }
+
     try {
       const saved = localStorage.getItem(PLANNER_STORAGE_KEY);
       if (!saved) return;
       const parsed: unknown = JSON.parse(saved);
-      const validIds = routes.map((route) => route.id);
       setSelected(sanitizeSelectedRouteIds(parsed, validIds));
     } catch {
       /* optional persistence */
     }
   }, []);
+
+  useEffect(() => {
+    if (copyStatus === "idle") return;
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 2400);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
 
   const persistSelection = (next: string[]) => {
     try {
@@ -56,6 +78,8 @@ export default function Planner() {
   const stopFees = useMemo(() => countFreeAndPaidStops(plan), [plan]);
   const entryFeeRange = useMemo(() => estimateEntryFeeRange(plan), [plan]);
   const dayBuckets = useMemo(() => splitDayPlanIntoDays(plan), [plan]);
+  const activeBreakdown = useMemo(() => calculateActiveTimeBreakdown(plan), [plan]);
+  const categoryCoverage = useMemo(() => summarizeRouteCategories(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
     return pace === "multi-day" ? "Multi-day" : pace.charAt(0).toUpperCase() + pace.slice(1);
@@ -80,6 +104,15 @@ export default function Planner() {
   const clearSelection = () => {
     setSelected([]);
     persistSelection([]);
+  };
+
+  const handleCopyItinerary = async () => {
+    try {
+      await navigator.clipboard.writeText(formatDayPlanShareText(plan));
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
   };
 
   return (
@@ -177,7 +210,36 @@ export default function Planner() {
                         <strong>{summary.maxDifficulty}</strong>
                       </p>
                     )}
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Drive / walk split</span>
+                      <strong>
+                        {activeBreakdown.drivingSharePercent}% / {activeBreakdown.walkingSharePercent}%
+                      </strong>
+                    </p>
                   </div>
+                  {categoryCoverage.length > 0 && (
+                    <div className="mb-5 flex flex-wrap gap-1.5">
+                      {categoryCoverage.slice(0, 4).map((item) => (
+                        <span
+                          key={item.category}
+                          className="rounded-full bg-background px-2.5 py-1 text-xs text-muted-foreground border"
+                        >
+                          {item.category} ×{item.count}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {dayBuckets.length > 1 && (
+                    <div className="mb-5 rounded-xl bg-background/70 p-3 border text-xs space-y-1.5">
+                      <p className="font-medium text-foreground">Suggested {dayBuckets.length}-day split</p>
+                      {dayBuckets.map((bucket) => (
+                        <p key={bucket.dayNumber} className="text-muted-foreground">
+                          <strong className="text-foreground">Day {bucket.dayNumber}:</strong>{" "}
+                          {bucket.routes.map((route) => route.title).join(", ")} ({bucket.totalActiveHours.toFixed(1)} hrs)
+                        </p>
+                      ))}
+                    </div>
+                  )}
                   <div className="border-t pt-4 space-y-2">
                     {plan.map((route, index) => (
                       <div key={route.id} className="flex items-center justify-between gap-2 text-sm">
@@ -217,7 +279,11 @@ export default function Planner() {
                   <div className="flex gap-2 mt-6">
                     <Button className="flex-1" onClick={() => window.print()}>
                       <Printer className="w-4 h-4 mr-2" />
-                      Print shortlist
+                      Print
+                    </Button>
+                    <Button variant="outline" className="flex-1" onClick={handleCopyItinerary}>
+                      <Copy className="w-4 h-4 mr-2" />
+                      {copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Unavailable" : "Copy"}
                     </Button>
                     <Button variant="outline" onClick={clearSelection} aria-label="Clear shortlist">
                       <RotateCcw className="w-4 h-4" />
