@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { ArrowDown, ArrowUp, CalendarDays, Car, Check, Copy, Printer, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Car, Check, Copy, Printer, RotateCcw, Share2, Trash2 } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { routes } from "@/data/routes";
 import {
+  buildPlannerShareUrl,
   calculateActiveTimeBreakdown,
+  checkDayPlanTimeBudget,
   classifyDayPlanPace,
   countFreeAndPaidStops,
   estimateEntryFeeRange,
@@ -25,6 +27,7 @@ const PLANNER_STORAGE_KEY = "drivekktc-day-plan";
 export default function Planner() {
   const [selected, setSelected] = useState<string[]>([]);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const [shareStatus, setShareStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   useEffect(() => {
     const validIds = routes.map((route) => route.id);
@@ -55,6 +58,12 @@ export default function Planner() {
     return () => window.clearTimeout(timer);
   }, [copyStatus]);
 
+  useEffect(() => {
+    if (shareStatus === "idle") return;
+    const timer = window.setTimeout(() => setShareStatus("idle"), 2400);
+    return () => window.clearTimeout(timer);
+  }, [shareStatus]);
+
   const persistSelection = (next: string[]) => {
     try {
       if (next.length === 0) {
@@ -79,6 +88,7 @@ export default function Planner() {
   const entryFeeRange = useMemo(() => estimateEntryFeeRange(plan), [plan]);
   const dayBuckets = useMemo(() => splitDayPlanIntoDays(plan), [plan]);
   const activeBreakdown = useMemo(() => calculateActiveTimeBreakdown(plan), [plan]);
+  const timeBudget = useMemo(() => checkDayPlanTimeBudget(plan), [plan]);
   const categoryCoverage = useMemo(() => summarizeRouteCategories(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
@@ -112,6 +122,16 @@ export default function Planner() {
       setCopyStatus("copied");
     } catch {
       setCopyStatus("failed");
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    try {
+      const shareUrl = buildPlannerShareUrl(selected, window.location.origin);
+      await navigator.clipboard.writeText(shareUrl);
+      setShareStatus("copied");
+    } catch {
+      setShareStatus("failed");
     }
   };
 
@@ -216,6 +236,13 @@ export default function Planner() {
                         {activeBreakdown.drivingSharePercent}% / {activeBreakdown.walkingSharePercent}%
                       </strong>
                     </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">8h day budget</span>
+                      <strong>
+                        {timeBudget.utilizationPercent}%
+                        {timeBudget.overageHours > 0 ? ` (+${timeBudget.overageHours}h)` : ""}
+                      </strong>
+                    </p>
                   </div>
                   {categoryCoverage.length > 0 && (
                     <div className="mb-5 flex flex-wrap gap-1.5">
@@ -284,6 +311,10 @@ export default function Planner() {
                     <Button variant="outline" className="flex-1" onClick={handleCopyItinerary}>
                       <Copy className="w-4 h-4 mr-2" />
                       {copyStatus === "copied" ? "Copied" : copyStatus === "failed" ? "Unavailable" : "Copy"}
+                    </Button>
+                    <Button variant="outline" onClick={handleCopyShareLink} aria-label="Copy shareable link">
+                      <Share2 className="w-4 h-4" />
+                      {shareStatus === "copied" ? <span className="ml-1 text-xs">Link</span> : null}
                     </Button>
                     <Button variant="outline" onClick={clearSelection} aria-label="Clear shortlist">
                       <RotateCcw className="w-4 h-4" />

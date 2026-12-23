@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildPlannerShareUrl,
   calculateActiveTimeBreakdown,
+  checkDayPlanTimeBudget,
   classifyDayPlanPace,
   countFreeAndPaidStops,
   estimateEntryFeeRange,
@@ -345,4 +346,42 @@ test("buildPlannerShareUrl and parsePlannerShareQuery round-trip valid route sel
   );
   assert.deepEqual(parsePlannerShareQuery("", ["r1", "r2"]), []);
   assert.deepEqual(parsePlannerShareQuery("?foo=bar", ["r1", "r2"]), []);
+});
+
+test("checkDayPlanTimeBudget classifies empty, under_budget, near_limit, and over_budget", () => {
+  assert.deepEqual(checkDayPlanTimeBudget([]), {
+    totalActiveHours: 0,
+    maxHoursPerDay: 8,
+    remainingHours: 8,
+    overageHours: 0,
+    utilizationPercent: 0,
+    status: "empty",
+  });
+
+  assert.deepEqual(checkDayPlanTimeBudget([sampleRoutes[1]]), {
+    totalActiveHours: 3.5,
+    maxHoursPerDay: 8,
+    remainingHours: 4.5,
+    overageHours: 0,
+    utilizationPercent: 44,
+    status: "under_budget",
+  });
+
+  assert.deepEqual(checkDayPlanTimeBudget([sampleRoutes[2]], 7), {
+    totalActiveHours: 6.2,
+    maxHoursPerDay: 7,
+    remainingHours: 0.8,
+    overageHours: 0,
+    utilizationPercent: 89,
+    status: "near_limit",
+  });
+
+  assert.deepEqual(checkDayPlanTimeBudget([sampleRoutes[0], sampleRoutes[1]], 8), {
+    totalActiveHours: 9,
+    maxHoursPerDay: 8,
+    remainingHours: 0,
+    overageHours: 1,
+    utilizationPercent: 113,
+    status: "over_budget",
+  });
 });

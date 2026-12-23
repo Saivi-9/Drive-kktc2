@@ -34,6 +34,17 @@ export interface ActiveTimeBreakdown {
   walkingSharePercent: number;
 }
 
+export type TimeBudgetStatus = "empty" | "under_budget" | "near_limit" | "over_budget";
+
+export interface PlannerTimeBudgetCheck {
+  totalActiveHours: number;
+  maxHoursPerDay: number;
+  remainingHours: number;
+  overageHours: number;
+  utilizationPercent: number;
+  status: TimeBudgetStatus;
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -598,4 +609,45 @@ export function parsePlannerShareQuery(
   const rawRoutes = new URLSearchParams(normalized).get("routes");
   if (!rawRoutes) return [];
   return sanitizeSelectedRouteIds(rawRoutes.split(","), validRouteIds);
+}
+
+/**
+ * Evaluate how selected routes fit against a daily active-hour budget.
+ */
+export function checkDayPlanTimeBudget(
+  selectedRoutes: readonly PlannerRouteLike[],
+  maxHoursPerDay = 8,
+): PlannerTimeBudgetCheck {
+  const budget = maxHoursPerDay > 0 && Number.isFinite(maxHoursPerDay) ? roundOneDecimal(maxHoursPerDay) : 8;
+  const { totalActiveHours } = summarizeDayPlan(selectedRoutes);
+
+  if (selectedRoutes.length === 0 || totalActiveHours <= 0) {
+    return {
+      totalActiveHours: 0,
+      maxHoursPerDay: budget,
+      remainingHours: budget,
+      overageHours: 0,
+      utilizationPercent: 0,
+      status: "empty",
+    };
+  }
+
+  const remainingHours = roundOneDecimal(Math.max(0, budget - totalActiveHours));
+  const overageHours = roundOneDecimal(Math.max(0, totalActiveHours - budget));
+  const utilizationPercent = Math.round((totalActiveHours / budget) * 100);
+  const status: TimeBudgetStatus =
+    totalActiveHours > budget
+      ? "over_budget"
+      : utilizationPercent >= 80
+        ? "near_limit"
+        : "under_budget";
+
+  return {
+    totalActiveHours,
+    maxHoursPerDay: budget,
+    remainingHours,
+    overageHours,
+    utilizationPercent,
+    status,
+  };
 }
