@@ -10,6 +10,7 @@ import {
   checkDayPlanTimeBudget,
   classifyDayPlanPace,
   countFreeAndPaidStops,
+  estimateDayPlanCostSummary,
   estimateEntryFeeRange,
   estimateRouteFuel,
   formatDayPlanShareText,
@@ -84,6 +85,7 @@ export default function Planner() {
   }, [selected]);
   const summary = useMemo(() => summarizeDayPlan(plan), [plan]);
   const fuelEstimate = useMemo(() => estimateRouteFuel(summary.totalDistanceKm), [summary.totalDistanceKm]);
+  const costSummary = useMemo(() => estimateDayPlanCostSummary(plan), [plan]);
   const stopFees = useMemo(() => countFreeAndPaidStops(plan), [plan]);
   const entryFeeRange = useMemo(() => estimateEntryFeeRange(plan), [plan]);
   const dayBuckets = useMemo(() => splitDayPlanIntoDays(plan), [plan]);
@@ -204,7 +206,9 @@ export default function Planner() {
                     </p>
                     <p className="flex justify-between">
                       <span className="text-muted-foreground">Estimated fuel</span>
-                      <strong>~{fuelEstimate.estimatedLiters.toFixed(1)} L</strong>
+                      <strong>
+                        ~{fuelEstimate.estimatedLiters.toFixed(1)} L (€{costSummary.estimatedFuelCost.toFixed(2)})
+                      </strong>
                     </p>
                     {entryFeeRange.maxTry > 0 && (
                       <p className="flex justify-between">
