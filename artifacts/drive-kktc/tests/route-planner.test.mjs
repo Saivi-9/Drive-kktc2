@@ -6,6 +6,7 @@ import {
   checkDayPlanTimeBudget,
   classifyDayPlanPace,
   countFreeAndPaidStops,
+  estimateDayPlanCostSummary,
   estimateEntryFeeRange,
   estimateRecommendedTripDays,
   estimateRouteFuel,
@@ -384,4 +385,28 @@ test("checkDayPlanTimeBudget classifies empty, under_budget, near_limit, and ove
     utilizationPercent: 113,
     status: "over_budget",
   });
+});
+
+test("estimateDayPlanCostSummary combines fuel cost, entry fee range, and stop counts", () => {
+  assert.deepEqual(estimateDayPlanCostSummary([]), {
+    totalDistanceKm: 0,
+    estimatedFuelLiters: 0,
+    estimatedFuelCost: 0,
+    minEntryFeeTry: 0,
+    maxEntryFeeTry: 0,
+    freeStops: 0,
+    paidStops: 0,
+  });
+
+  const combined = estimateDayPlanCostSummary([sampleRoutes[0], sampleRoutes[2]], {
+    consumptionLitersPer100Km: 8,
+    fuelPricePerLiter: 1.5,
+  });
+  assert.equal(combined.totalDistanceKm, 273);
+  assert.equal(combined.estimatedFuelLiters, 21.8);
+  assert.equal(combined.estimatedFuelCost, 32.76);
+  assert.equal(combined.minEntryFeeTry, 105);
+  assert.equal(combined.maxEntryFeeTry, 105);
+  assert.equal(combined.freeStops, 1);
+  assert.equal(combined.paidStops, 4);
 });

@@ -45,6 +45,16 @@ export interface PlannerTimeBudgetCheck {
   status: TimeBudgetStatus;
 }
 
+export interface DayPlanCostSummary {
+  totalDistanceKm: number;
+  estimatedFuelLiters: number;
+  estimatedFuelCost: number;
+  minEntryFeeTry: number;
+  maxEntryFeeTry: number;
+  freeStops: number;
+  paidStops: number;
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -649,5 +659,28 @@ export function checkDayPlanTimeBudget(
     overageHours,
     utilizationPercent,
     status,
+  };
+}
+
+/**
+ * Combine fuel estimate, entry-fee range, and free/paid stop counts into a single cost overview.
+ */
+export function estimateDayPlanCostSummary(
+  selectedRoutes: readonly PlannerRouteLike[],
+  options: FuelEstimateOptions = {},
+): DayPlanCostSummary {
+  const { totalDistanceKm } = summarizeDayPlan(selectedRoutes);
+  const fuel = estimateRouteFuel(totalDistanceKm, options);
+  const fees = estimateEntryFeeRange(selectedRoutes);
+  const stopCounts = countFreeAndPaidStops(selectedRoutes);
+
+  return {
+    totalDistanceKm,
+    estimatedFuelLiters: fuel.estimatedLiters,
+    estimatedFuelCost: fuel.estimatedCost,
+    minEntryFeeTry: fees.minTry,
+    maxEntryFeeTry: fees.maxTry,
+    freeStops: stopCounts.freeStops,
+    paidStops: stopCounts.paidStops,
   };
 }
