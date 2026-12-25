@@ -19,6 +19,7 @@ import {
   sortRoutesForPlanner,
   splitDayPlanIntoDays,
   summarizeDayPlan,
+  summarizeDayPlanDifficultyMix,
   summarizeRouteCategories,
   toggleRouteSelection,
 } from "../src/lib/route-planner.ts";
@@ -409,4 +410,30 @@ test("estimateDayPlanCostSummary combines fuel cost, entry fee range, and stop c
   assert.equal(combined.maxEntryFeeTry, 105);
   assert.equal(combined.freeStops, 1);
   assert.equal(combined.paidStops, 4);
+});
+
+test("summarizeDayPlanDifficultyMix counts route difficulty tiers and beginner friendliness", () => {
+  assert.deepEqual(summarizeDayPlanDifficultyMix([]), {
+    easyCount: 0,
+    moderateCount: 0,
+    challengingCount: 0,
+    peakDifficulty: null,
+    isBeginnerFriendly: false,
+  });
+
+  assert.deepEqual(summarizeDayPlanDifficultyMix([sampleRoutes[0], sampleRoutes[1]]), {
+    easyCount: 1,
+    moderateCount: 1,
+    challengingCount: 0,
+    peakDifficulty: "Moderate",
+    isBeginnerFriendly: true,
+  });
+
+  assert.deepEqual(summarizeDayPlanDifficultyMix(sampleRoutes), {
+    easyCount: 1,
+    moderateCount: 1,
+    challengingCount: 1,
+    peakDifficulty: "Challenging",
+    isBeginnerFriendly: false,
+  });
 });

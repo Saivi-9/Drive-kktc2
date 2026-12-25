@@ -55,6 +55,14 @@ export interface DayPlanCostSummary {
   paidStops: number;
 }
 
+export interface DayPlanDifficultyMix {
+  easyCount: number;
+  moderateCount: number;
+  challengingCount: number;
+  peakDifficulty: RouteDifficulty | null;
+  isBeginnerFriendly: boolean;
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -682,5 +690,35 @@ export function estimateDayPlanCostSummary(
     maxEntryFeeTry: fees.maxTry,
     freeStops: stopCounts.freeStops,
     paidStops: stopCounts.paidStops,
+  };
+}
+
+/**
+ * Summarize route counts by difficulty tier and report whether the shortlist stays beginner-friendly.
+ */
+export function summarizeDayPlanDifficultyMix(
+  selectedRoutes: readonly PlannerRouteLike[],
+): DayPlanDifficultyMix {
+  let easyCount = 0;
+  let moderateCount = 0;
+  let challengingCount = 0;
+  let peakDifficulty: RouteDifficulty | null = null;
+
+  for (const route of selectedRoutes) {
+    if (route.difficulty === "Easy") easyCount += 1;
+    else if (route.difficulty === "Moderate") moderateCount += 1;
+    else challengingCount += 1;
+
+    if (!peakDifficulty || DIFFICULTY_RANK[route.difficulty] > DIFFICULTY_RANK[peakDifficulty]) {
+      peakDifficulty = route.difficulty;
+    }
+  }
+
+  return {
+    easyCount,
+    moderateCount,
+    challengingCount,
+    peakDifficulty,
+    isBeginnerFriendly: selectedRoutes.length > 0 && challengingCount === 0,
   };
 }
