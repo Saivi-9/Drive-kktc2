@@ -19,6 +19,7 @@ import {
   sanitizeSelectedRouteIds,
   splitDayPlanIntoDays,
   summarizeDayPlan,
+  summarizeDayPlanDifficultyMix,
   summarizeRouteCategories,
   toggleRouteSelection,
 } from "@/lib/route-planner";
@@ -91,6 +92,7 @@ export default function Planner() {
   const dayBuckets = useMemo(() => splitDayPlanIntoDays(plan), [plan]);
   const activeBreakdown = useMemo(() => calculateActiveTimeBreakdown(plan), [plan]);
   const timeBudget = useMemo(() => checkDayPlanTimeBudget(plan), [plan]);
+  const difficultyMix = useMemo(() => summarizeDayPlanDifficultyMix(plan), [plan]);
   const categoryCoverage = useMemo(() => summarizeRouteCategories(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
@@ -231,7 +233,9 @@ export default function Planner() {
                     {summary.maxDifficulty && (
                       <p className="flex justify-between">
                         <span className="text-muted-foreground">Peak difficulty</span>
-                        <strong>{summary.maxDifficulty}</strong>
+                        <strong>
+                          {summary.maxDifficulty} ({difficultyMix.easyCount}E/{difficultyMix.moderateCount}M/{difficultyMix.challengingCount}C)
+                        </strong>
                       </p>
                     )}
                     <p className="flex justify-between">
