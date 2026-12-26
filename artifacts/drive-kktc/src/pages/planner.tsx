@@ -11,6 +11,7 @@ import {
   classifyDayPlanPace,
   countFreeAndPaidStops,
   estimateDayPlanCostSummary,
+  estimateDayPlanFuelRange,
   estimateEntryFeeRange,
   estimateRouteFuel,
   formatDayPlanShareText,
@@ -93,6 +94,7 @@ export default function Planner() {
   const activeBreakdown = useMemo(() => calculateActiveTimeBreakdown(plan), [plan]);
   const timeBudget = useMemo(() => checkDayPlanTimeBudget(plan), [plan]);
   const difficultyMix = useMemo(() => summarizeDayPlanDifficultyMix(plan), [plan]);
+  const fuelRange = useMemo(() => estimateDayPlanFuelRange(plan), [plan]);
   const categoryCoverage = useMemo(() => summarizeRouteCategories(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
@@ -249,6 +251,13 @@ export default function Planner() {
                       <strong>
                         {timeBudget.utilizationPercent}%
                         {timeBudget.overageHours > 0 ? ` (+${timeBudget.overageHours}h)` : ""}
+                      </strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Tank range usage</span>
+                      <strong>
+                        {fuelRange.tankUsagePercent}%
+                        {fuelRange.refuelStopsRecommended > 0 ? ` (${fuelRange.refuelStopsRecommended} refuel)` : ""}
                       </strong>
                     </p>
                   </div>

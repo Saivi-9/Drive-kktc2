@@ -7,6 +7,7 @@ import {
   classifyDayPlanPace,
   countFreeAndPaidStops,
   estimateDayPlanCostSummary,
+  estimateDayPlanFuelRange,
   estimateEntryFeeRange,
   estimateRecommendedTripDays,
   estimateRouteFuel,
@@ -436,4 +437,23 @@ test("summarizeDayPlanDifficultyMix counts route difficulty tiers and beginner f
     peakDifficulty: "Challenging",
     isBeginnerFriendly: false,
   });
+});
+
+test("estimateDayPlanFuelRange calculates tank usage percentage and refuel advisory", () => {
+  assert.deepEqual(estimateDayPlanFuelRange([]), {
+    totalDistanceKm: 0,
+    tankRangeKm: 550,
+    tankUsagePercent: 0,
+    refuelStopsRecommended: 0,
+    rangeStatus: "empty",
+  });
+
+  const comfortable = estimateDayPlanFuelRange([sampleRoutes[0]], 550);
+  assert.equal(comfortable.rangeStatus, "comfortable");
+  assert.equal(comfortable.refuelStopsRecommended, 0);
+
+  const advised = estimateDayPlanFuelRange(sampleRoutes, 300);
+  assert.equal(advised.rangeStatus, "refuel-advised");
+  assert.ok(advised.tankUsagePercent >= 80);
+  assert.ok(advised.refuelStopsRecommended >= 1);
 });

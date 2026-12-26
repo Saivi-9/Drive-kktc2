@@ -63,6 +63,14 @@ export interface DayPlanDifficultyMix {
   isBeginnerFriendly: boolean;
 }
 
+export interface DayPlanFuelRangeSummary {
+  totalDistanceKm: number;
+  tankRangeKm: number;
+  tankUsagePercent: number;
+  refuelStopsRecommended: number;
+  rangeStatus: "empty" | "comfortable" | "refuel-advised";
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -720,5 +728,40 @@ export function summarizeDayPlanDifficultyMix(
     challengingCount,
     peakDifficulty,
     isBeginnerFriendly: selectedRoutes.length > 0 && challengingCount === 0,
+  };
+}
+
+/**
+ * Estimate cumulative distance against a standard rental fuel tank range and flag when a refuel stop is advised.
+ */
+export function estimateDayPlanFuelRange(
+  selectedRoutes: readonly PlannerRouteLike[],
+  tankRangeKm = 550,
+): DayPlanFuelRangeSummary {
+  const safeRangeKm = Number.isFinite(tankRangeKm) && tankRangeKm > 0 ? tankRangeKm : 550;
+  const totalDistanceKm = Number(
+    selectedRoutes.reduce((acc, route) => acc + Math.max(0, route.distanceKm), 0).toFixed(1),
+  );
+
+  if (selectedRoutes.length === 0 || totalDistanceKm === 0) {
+    return {
+      totalDistanceKm: 0,
+      tankRangeKm: safeRangeKm,
+      tankUsagePercent: 0,
+      refuelStopsRecommended: 0,
+      rangeStatus: "empty",
+    };
+  }
+
+  const tankUsagePercent = Math.round((totalDistanceKm / safeRangeKm) * 100);
+  const refuelStopsRecommended =
+    tankUsagePercent >= 80 ? Math.max(1, Math.floor(totalDistanceKm / safeRangeKm)) : 0;
+
+  return {
+    totalDistanceKm,
+    tankRangeKm: safeRangeKm,
+    tankUsagePercent,
+    refuelStopsRecommended,
+    rangeStatus: tankUsagePercent >= 80 ? "refuel-advised" : "comfortable",
   };
 }
