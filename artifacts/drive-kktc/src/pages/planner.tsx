@@ -21,6 +21,7 @@ import {
   splitDayPlanIntoDays,
   summarizeDayPlan,
   summarizeDayPlanDifficultyMix,
+  summarizeDayPlanStopDensity,
   summarizeRouteCategories,
   toggleRouteSelection,
 } from "@/lib/route-planner";
@@ -95,6 +96,7 @@ export default function Planner() {
   const timeBudget = useMemo(() => checkDayPlanTimeBudget(plan), [plan]);
   const difficultyMix = useMemo(() => summarizeDayPlanDifficultyMix(plan), [plan]);
   const fuelRange = useMemo(() => estimateDayPlanFuelRange(plan), [plan]);
+  const stopDensity = useMemo(() => summarizeDayPlanStopDensity(plan), [plan]);
   const categoryCoverage = useMemo(() => summarizeRouteCategories(plan), [plan]);
   const paceLabel = useMemo(() => {
     const pace = classifyDayPlanPace(summary.totalActiveHours);
@@ -258,6 +260,12 @@ export default function Planner() {
                       <strong>
                         {fuelRange.tankUsagePercent}%
                         {fuelRange.refuelStopsRecommended > 0 ? ` (${fuelRange.refuelStopsRecommended} refuel)` : ""}
+                      </strong>
+                    </p>
+                    <p className="flex justify-between">
+                      <span className="text-muted-foreground">Stop cadence</span>
+                      <strong>
+                        {stopDensity.averageStopsPerRoute} stops/route ({stopDensity.pacingDensity})
                       </strong>
                     </p>
                   </div>
