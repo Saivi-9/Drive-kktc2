@@ -71,6 +71,14 @@ export interface DayPlanFuelRangeSummary {
   rangeStatus: "empty" | "comfortable" | "refuel-advised";
 }
 
+export interface DayPlanStopDensitySummary {
+  routeCount: number;
+  totalStops: number;
+  averageStopsPerRoute: number;
+  stopsPer100Km: number;
+  pacingDensity: "empty" | "light" | "balanced" | "dense";
+}
+
 export interface DayBucket<T extends PlannerRouteLike = PlannerRouteLike> {
   dayNumber: number;
   routes: T[];
@@ -763,5 +771,44 @@ export function estimateDayPlanFuelRange(
     tankUsagePercent,
     refuelStopsRecommended,
     rangeStatus: tankUsagePercent >= 80 ? "refuel-advised" : "comfortable",
+  };
+}
+
+/**
+ * Summarize sightseeing stop density per route and per 100 km across the shortlisted day plan.
+ */
+export function summarizeDayPlanStopDensity(
+  selectedRoutes: readonly PlannerRouteLike[],
+): DayPlanStopDensitySummary {
+  const routeCount = selectedRoutes.length;
+  if (routeCount === 0) {
+    return {
+      routeCount: 0,
+      totalStops: 0,
+      averageStopsPerRoute: 0,
+      stopsPer100Km: 0,
+      pacingDensity: "empty",
+    };
+  }
+
+  const totalStops = selectedRoutes.reduce((acc, route) => acc + route.stops.length, 0);
+  const totalDistanceKm = selectedRoutes.reduce((acc, route) => acc + Math.max(0, route.distanceKm), 0);
+  const averageStopsPerRoute = Number((totalStops / routeCount).toFixed(1));
+  const stopsPer100Km =
+    totalDistanceKm > 0 ? Number(((totalStops / totalDistanceKm) * 100).toFixed(1)) : 0;
+
+  let pacingDensity: DayPlanStopDensitySummary["pacingDensity"] = "balanced";
+  if (averageStopsPerRoute < 3) {
+    pacingDensity = "light";
+  } else if (averageStopsPerRoute >= 6 || stopsPer100Km >= 10) {
+    pacingDensity = "dense";
+  }
+
+  return {
+    routeCount,
+    totalStops,
+    averageStopsPerRoute,
+    stopsPer100Km,
+    pacingDensity,
   };
 }

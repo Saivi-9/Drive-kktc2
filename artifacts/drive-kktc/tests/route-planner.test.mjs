@@ -21,6 +21,7 @@ import {
   splitDayPlanIntoDays,
   summarizeDayPlan,
   summarizeDayPlanDifficultyMix,
+  summarizeDayPlanStopDensity,
   summarizeRouteCategories,
   toggleRouteSelection,
 } from "../src/lib/route-planner.ts";
@@ -456,4 +457,25 @@ test("estimateDayPlanFuelRange calculates tank usage percentage and refuel advis
   assert.equal(advised.rangeStatus, "refuel-advised");
   assert.ok(advised.tankUsagePercent >= 80);
   assert.ok(advised.refuelStopsRecommended >= 1);
+});
+
+test("summarizeDayPlanStopDensity computes average stops per route and stops per 100 km", () => {
+  assert.deepEqual(summarizeDayPlanStopDensity([]), {
+    routeCount: 0,
+    totalStops: 0,
+    averageStopsPerRoute: 0,
+    stopsPer100Km: 0,
+    pacingDensity: "empty",
+  });
+
+  const light = summarizeDayPlanStopDensity([sampleRoutes[1]]);
+  assert.equal(light.totalStops, 1);
+  assert.equal(light.averageStopsPerRoute, 1);
+  assert.equal(light.pacingDensity, "light");
+
+  const combined = summarizeDayPlanStopDensity([sampleRoutes[0], sampleRoutes[2]]);
+  assert.equal(combined.routeCount, 2);
+  assert.equal(combined.totalStops, 5);
+  assert.equal(combined.averageStopsPerRoute, 2.5);
+  assert.ok(combined.stopsPer100Km > 0);
 });
